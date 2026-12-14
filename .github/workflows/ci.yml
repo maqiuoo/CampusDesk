@@ -9,6 +9,25 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Start the standalone demo from empty volumes
+        run: bash demo.sh
+      - name: Check seeded accounts and CSV via the published web port
+        run: node scripts/check-demo.mjs
+      - name: Restart with the same data and check export history
+        run: |
+          bash demo.sh stop
+          bash demo.sh
+          node scripts/check-demo.mjs --after-restart
+      - if: always()
+        run: bash demo.sh stop
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20

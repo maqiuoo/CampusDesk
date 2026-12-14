@@ -1,0 +1,55 @@
+# CampusDesk 演示手册：Windows 和 iPhone
+
+准备面试时，先走一遍 **Windows 本地演示**。想用手机提交申请、电脑审批，就让两台设备都打开 **同一个 Codespaces 地址**。两套环境各有自己的数据库，首次启动都会创建示例团体。用虚构数据练习即可。
+
+## 方式一：Windows 电脑单机演示
+
+1. 在 Windows 10/11 上按官方要求启用 WSL 2 和虚拟化，安装并打开最新版 Docker Desktop，使用 Linux 容器。等界面显示引擎正在运行。个人学习可免费使用。[安装与系统要求](https://docs.docker.com/desktop/setup/install/windows-install/) · [许可](https://docs.docker.com/subscription/desktop-license/)
+2. 下载包含完整项目的 [ZIP](https://github.com/maqiuoo/CampusDesk/archive/refs/heads/feat/campusdesk.zip)，选择「全部解压」，进入能看到 `demo.cmd` 的文件夹。也可以使用随会话交付的源码包。
+3. 双击 **demo.cmd**。首次运行需要联网，请等下载、编译、数据库迁移和示例数据导入完成。程序会检查 Go 报表和网页服务，成功后自动打开浏览器。所有依赖都在容器内，Windows 只需安装 Docker Desktop。
+4. 点「デモを試す」。右上角地球图标切换中文，左下角 Demo 切换身份。按下方步骤在一个浏览器中交替扮演成员和管理员。
+5. 结束时在这个文件夹的地址栏输入 `cmd` 并回车，在弹出的窗口执行 `demo.cmd stop`。下次再双击启动，演示数据和账号仍保存在本机 Docker 卷中。
+
+本机只把网页绑定到本机回环地址的 3000 端口。需要跨设备时使用方式二。
+
+## 方式二：Windows 浏览器和 iPhone 共用免费云端开发环境
+
+**先看额度。** GitHub Free 个人账号每月含 120 核时和 15 GB·月存储。双核用一小时扣两核时，若当月没有其他使用，计算额度约够 60 小时。存储单独计算，停止后仍会累计。未绑定有效付款方式时，额度耗尽会阻止继续使用。已绑定付款方式时，先在个人 Settings → Billing and licensing → Budgets and alerts 中检查 Codespaces 的零支出预算和达到上限时停止使用的选项。无法确认超额会被阻止时，请用本地方式。[计费规则](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces) · [预算设置](https://docs.github.com/en/billing/how-tos/set-up-budgets)
+
+1. 用 Windows 浏览器登录自己的 GitHub 个人账号，打开[创建 CampusDesk Codespace](https://codespaces.new/maqiuoo/CampusDesk/tree/feat/campusdesk)。确认仓库是 maqiuoo/CampusDesk，分支是 `feat/campusdesk`，选择 2 核和个人账户。已有该分支的环境可以从[环境列表](https://github.com/codespaces)重新打开。
+2. 浏览器版 VS Code 加载完毕，点 Terminal → New Terminal。在项目根目录执行下面的命令。
+
+```bash
+bash demo.sh
+```
+
+3. 等终端出现 **CampusDesk** 和二维码。打开下方 **Ports**，确认 3000 已转发，Visibility 为 **Private**。若列表为空，点 Forward a Port 并输入 3000。容器端用 HTTP，浏览器使用 GitHub 提供的 HTTPS 地址。点地球图标在新标签页打开应用。[端口说明](https://docs.github.com/en/codespaces/developing-in-a-codespace/forwarding-ports-in-your-codespace)
+4. iPhone Safari 登录同一个 GitHub 账号。展开电脑终端让二维码完整显示，用相机扫码。也可把 Ports 中 3000 的完整转发地址复制给自己，在 Safari 中打开。二维码只包含网址，GitHub 会核验访问身份。两台设备都点「デモを試す」，再分别选择角色。
+5. 结束时执行 `bash demo.sh stop`，再到[环境列表](https://github.com/codespaces)的「…」选择 **Stop codespace**，这一步停止计算用量。要释放存储，先下载需要保留的 CSV，并确认代码已保存到 GitHub，再删除该 Codespace。删除会清掉这个环境的数据库、文件和未保存改动。
+
+Codespaces 适合个人边学边演示。环境休眠后链接会暂停，面试前请启动并检查页面。展示时可以共享电脑屏幕，私人链接需要本人登录。网页和 Go 服务、PostgreSQL、对象存储、本地邮件及定时任务都在同一台开发机上运行。AI 草稿默认用 Mock，演示模式关闭离线缓存。
+
+## 三分钟双端演示
+
+| 设备与角色 | 操作 | 核对结果 |
+|---|---|---|
+| 电脑 · owner | 打开「桜坂情報研究室」的「予算」，记下「備品・消耗品費」的余额 | 首次启动为 1,500,000 日元 |
+| iPhone · member | 左上角菜单，底部 Demo 选择 member。进入「申請」→「新規申請」，选择采购。标题填 USBメモリ，金额填 3000，预算科目选「備品・消耗品費」，用途填「ゼミ資料の配布用」，提交 | 进入申请详情，状态为审批中 |
+| 电脑 · owner | 刷新申请列表，打开刚才的 USBメモリ，点「承認」并确认 | 预算的预计支出增加 3,000，余额减少 3,000 |
+| 电脑 · owner | 「予算」→「年度別予算レポート」→「CSVを作成」。完成后刷新页面，再点「CSVを保存」 | 初始账本第一次操作后，预计 3,000，实绩 0，余额 1,497,000。可用记事本打开核对 |
+| iPhone · viewer | 切换为 viewer 并打开预算页 | 只读角色看不到生成报表按钮 |
+
+继续演示验收时，member 依次记录发注、交付，再切换 inspector 验收。owner 重新生成一份 CSV，预计减少 3,000，实绩增加 3,000，余额保持不变。重复练习时按每次的差额核对。报表保留 24 小时，每人每团体 24 小时最多生成 20 份。
+
+## 现场排查
+
+- **双击后提示 Docker 无法连接**　先启动 Docker Desktop；电脑不支持虚拟化时，用方式二。
+- **端口占用或不识别 !reset**　先关闭其他占用 3000 端口的开发服务器。遇到 Compose 语法报错时，更新 Docker Desktop 或在最新的 GitHub 默认开发容器中启动。
+- **下载或编译失败**　确认网络能访问镜像站和软件包仓库，检查 Docker 的可用磁盘和内存，然后重新执行启动命令。脚本支持重复运行。
+- **手机提示 404 或要求登录**　检查 Codespace 正在运行、3000 已转发、Safari 登录了创建环境的账号，并用新标签打开最新的网址。
+- **看不到审批或金额没变**　确认两端网址相同、都在桜坂情報研究室、手机是 member、电脑是 owner。提交时必须关联预算科目，审批后要创建新报表。
+- **导出卡住**　刷新预算页查看历史；若未恢复，在项目目录运行 `docker compose -f compose.demo.yaml ps -a`。init 显示 Exited (0) 表示初始化成功，web 和 reports 应为 healthy。查看最近日志用 `docker compose -f compose.demo.yaml logs --tail=30 init web reports`。
+
+## 验证范围
+
+Linux Docker Compose 已实测首次启动、两个账号提交与审批、SSE、CSV、角色与团体隔离、停机重启和历史恢复。另用本地 TLS 反向代理模拟了云端 HTTPS 转发，并验证启动脚本能生成二维码。Windows 批处理、真实 Codespaces 转发和 iPhone Safari 尚待实机验证。

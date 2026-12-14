@@ -2,6 +2,8 @@
 
 運用担当者向け · 2026-12-14
 
+個人の学習と面接には [Windows と GitHub Codespaces でのデモ手順](demo-zh.md) を使います。Windows は Docker Desktop の個人利用、Codespaces は個人アカウントの無料枠を利用します。以下のクラウド構成は費用が発生する場合があります。
+
 ## 検証環境から配備する
 
 1. 環境ごとに PostgreSQL 17、非公開の S3 バケット、SMTP を用意します。初回移行では btree_gist、pg_trgm と campus_app ロールを作成する権限が必要です。実行用には NOBYPASSRLS の campus_app を使い、パスワードを環境ごとに設定します。

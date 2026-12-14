@@ -8,12 +8,13 @@
 
 ## 3 分で試す
 
+Windows では Docker Desktop を起動して、展開したフォルダーの `demo.cmd` をダブルクリックします。iPhone と一緒に実演するには、[GitHub Codespaces](https://codespaces.new/maqiuoo/CampusDesk/tree/feat/campusdesk) のターミナルで `bash demo.sh` を実行します。3000 番を Private のまま転送し、同じ GitHub アカウントで QR コードの URL を開きます。利用後は Codespace も停止します。[中文演示手册与免费额度](docs/07-operations/demo-zh.md)
+
 「デモを試す」から桜坂情報研究室を開きます。左下の Demo で役割を選び、左上で写真サークルに切り替えられます。言語は右上の地球アイコンから日本語・英語・簡体字中国語を選びます。
 
 1. **member** で新規申請を開き、AI 欄に「品名：USBメモリ 税込 3,000円」を貼り付けます。品名を編集し、予算費目を指定して内容を確認し、申請します。
 2. **owner** の対応待ちから承認します。member に戻って発注、納品を記録します。
 3. **inspector** が検収し、member が完了にします。**viewer** で読み取り画面を確認できます。
-
 4. **owner** の「予算」で年度を選び、「CSVを作成」→「CSVを保存」。費目ごとの配分、見込、実績、残高を照合します。
 
 ![桜坂情報研究室のダッシュボード](docs/05-ui/dashboard.webp)
@@ -52,6 +53,7 @@ flowchart LR
 
 TypeScript strict、React Hook Form、Radix Dialog、Tailwind CSS、next-intl を使用します。[ER 図と処理の流れ](docs/03-architecture/model.md)
 
+- [TypeScript と Go の比較（中文・日本語）](docs/articles/typescript-go.md)では、3,000 円の申請が承認から年度集計までどう処理されるかを追い、開発と運用の違いを説明します。
 - [Go バックエンド](backend/README.md)で年度別の予算集計を非同期に実行します。並行リクエスト、停止後の再処理、SQL とメモリの実測結果を掲載しています。
 - [団体境界](docs/03-architecture/decisions.md#adr-02)をトランザクションごとの RLS と複合外部キーで守ります。
 - [承認エンジン](docs/articles/approval.md)は申請時点で役職を個人に解決し、申請者を除外します。
