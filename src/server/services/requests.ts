@@ -79,11 +79,11 @@ export async function submit(c: Context, v: Input<"requests">) {
         members.filter((m) => m.role === "Owner").map((m) => m.id),
       );
   const step =
-    old?.status === "returned" &&
+    old &&
     org.resume &&
     old.amount === v.amount &&
     old.version === form.version &&
-    old.step < route.length
+    (v.draft || old.step < route.length)
       ? old.step
       : 0;
   const data = {

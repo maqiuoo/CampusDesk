@@ -10,6 +10,32 @@ import { balance } from "../src/server/domain/workflow";
 import type { Operation } from "../src/shared/schema";
 
 afterAll(() => db.$disconnect());
+
+test("resume a returned request at the same step through draft saves", async () => {
+  const { admin, member } = await fixture();
+  const { org, forms } = await admin.state();
+  await admin.run("settings", { ...org, resume: true });
+  const input = {
+    formId: forms.find((f) => f.kind === "purchase")!.id,
+    title: "Printer",
+    body: "Estimate",
+    amount: org.threshold,
+  };
+  const { id } = await member.run("requests", input);
+  await admin.run("decisions", { id, action: "approve", step: 0 });
+  await admin.run("decisions", {
+    id,
+    action: "return",
+    step: 1,
+    note: "Revise",
+  });
+  await member.run("requests", { ...input, id, draft: true });
+  await member.run("requests", { ...input, id, body: "Updated" });
+  expect((await member.state()).requests[0]).toMatchObject({
+    step: 1,
+    status: "in_review",
+  });
+});
 async function fixture() {
   const orgId = "lab-" + randomUUID().slice(0, 10);
   const makeUser = (name: string) =>
