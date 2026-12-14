@@ -3,6 +3,7 @@ import { BudgetExports } from "./exports";
 import { BudgetTransfers } from "./transfers";
 import { balance } from "@/server/domain/workflow";
 import {
+  budgetLabels,
   Panel,
   Field,
   Save,
@@ -67,6 +68,7 @@ export function Admin({ page }: { page: string }) {
 }
 function Budget() {
   const { data, admin, org, t, run, empty, write } = useDesk();
+  const labels = budgetLabels(data.budgets);
   return (
     <div className="split">
       <div className="stack">
@@ -76,7 +78,7 @@ function Budget() {
             data.entries.filter((e) => e.budgetId === b.id),
           );
           return (
-            <Panel title={b.name + " · " + b.year} key={b.id}>
+            <Panel title={labels.get(b.id) + " · " + b.year} key={b.id}>
               {[
                 [t("配分", "Allocation", "分配"), b.total],
                 [t("見込", "Planned", "预计"), a.planned],
@@ -97,7 +99,10 @@ function Budget() {
         <div className="stack">
           {admin && <BudgetExports key={org.orgId + data.me.id} />}
           {admin && (
-            <BudgetTransfers key={"transfers-" + org.orgId + data.me.id} />
+            <BudgetTransfers
+              key={"transfers-" + org.orgId + data.me.id}
+              labels={labels}
+            />
           )}
           <Panel
             title={

@@ -32,6 +32,27 @@ export type DeskState = {
   online: boolean;
 };
 export const Group = createContext<DeskState | null>(null);
+export function budgetLabels(budgets: Workspace["budgets"]) {
+  // Match the ID in the annual CSV when two categories share a name.
+  const groups = new Map<string, string[]>();
+  for (const b of budgets) {
+    const key = b.year + ":" + b.name;
+    const ids = groups.get(key) ?? [];
+    ids.push(b.id);
+    groups.set(key, ids);
+  }
+  const labels = new Map(budgets.map((b) => [b.id, b.name]));
+  for (const ids of groups.values()) {
+    if (ids.length < 2) continue;
+    const prefixes = new Set(ids.map((id) => id.slice(0, 8)));
+    for (const id of ids) {
+      const code = prefixes.size === ids.length ? id.slice(0, 8) : id;
+      labels.set(id, labels.get(id) + " · #" + code);
+    }
+  }
+  return labels;
+}
+
 export function useDesk() {
   const c = useContext(Group)!;
   const lang = useLang(),

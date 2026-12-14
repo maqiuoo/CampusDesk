@@ -4,7 +4,11 @@ import { balance } from "@/server/domain/workflow";
 import { post } from "@/shared/ui";
 import { Field, Panel, useDesk, values, yen } from "./context";
 
-export function BudgetTransfers() {
+export function BudgetTransfers({
+  labels,
+}: {
+  labels: ReadonlyMap<string, string>;
+}) {
   const { data, org, t, online, flash, msg, names, date } = useDesk();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -95,7 +99,7 @@ export function BudgetTransfers() {
             <option value="">—</option>
             {budgets.map((b) => (
               <option key={b.id} value={b.id}>
-                {b.name} · {b.year}
+                {labels.get(b.id)} · {b.year}
               </option>
             ))}
           </select>
@@ -125,7 +129,7 @@ export function BudgetTransfers() {
               <option value="">—</option>
               {destinations.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name}
+                  {labels.get(b.id)}
                 </option>
               ))}
             </Field>
@@ -155,8 +159,8 @@ export function BudgetTransfers() {
       {data.transfers.map((item) => (
         <div className="row" key={item.id}>
           <div className="grow">
-            {category(item.fromId)?.year} · {category(item.fromId)?.name} →{" "}
-            {category(item.toId)?.name}
+            {category(item.fromId)?.year} · {labels.get(item.fromId)} →{" "}
+            {labels.get(item.toId)}
             <small>
               {item.reason} · {names(item.memberId)} ·{" "}
               {date(item.createdAt, true)}

@@ -194,6 +194,9 @@ test("annual budget report includes a Go transfer and committed spending", async
   await send(owner, "decisions", { id, action: "approve", step: 0 });
   const { org } = await state(owner);
   await send(viewer, "exports", { year: org.year }, 403);
+  // Same-year names need to be distinguishable even when totals also match.
+  await send(owner, "budgets", { name: "備品", total: 1000000 });
+  await send(owner, "budgets", { name: "旅費", total: 100000 });
   const { id: toId } = await send(owner, "budgets", {
     name: "旅費",
     total: 100000,
@@ -205,7 +208,12 @@ test("annual budget report includes a Go transfer and committed spending", async
     reason: "学会参加",
   };
   await send(viewer, "transfers", transfer, 403);
-  await send(owner, "transfers", { ...transfer, reason: "𠮷".repeat(121) }, 400);
+  await send(
+    owner,
+    "transfers",
+    { ...transfer, reason: "𠮷".repeat(121) },
+    400,
+  );
   await send(
     owner,
     "transfers",
@@ -214,14 +222,19 @@ test("annual budget report includes a Go transfer and committed spending", async
   );
   const p = await owner.newPage();
   await p.goto("/" + slug + "/budget");
-  await p.getByLabel("振替元").selectOption(v.budgetId);
-  await p.getByLabel("振替先").selectOption(toId);
+  const source = "備品 · #" + v.budgetId.slice(0, 8);
+  const destination = "旅費 · #" + toId.slice(0, 8);
+  await p
+    .getByLabel("振替元")
+    .selectOption({ label: source + " · " + org.year });
+  await p.getByLabel("振替先").selectOption({ label: destination });
   await p.getByLabel("振替額（円）").fill("50000");
   await p.getByLabel("振替理由").fill(transfer.reason);
   const receipt = p.waitForResponse((r) => r.url().endsWith("/transfers"));
   await p.getByRole("button", { name: "振替を実行" }).click();
   const saved = await receipt;
   expect(saved.status()).toBe(200);
+  await expect(p.getByText(source + " → " + destination)).toBeVisible();
   await expect(p.getByText("学会参加", { exact: false })).toBeVisible();
   const key = saved.request().headers()["idempotency-key"]!;
   const retry = await owner.request.post(base + "transfers", {

@@ -7,6 +7,7 @@ import { type Application } from "@prisma/client";
 import {
   Panel,
   Badge,
+  budgetLabels,
   useDesk,
   Search,
   yen,
@@ -151,6 +152,7 @@ async function fileId(run: Run, file: File, remaining: number) {
 }
 function Create({ old }: { old?: Application }) {
   const { data, org, t, run, flash, msg, base, label } = useDesk();
+  const labels = budgetLabels(data.budgets);
   const correction = useSearchParams().get("booking");
   const [fid, select] = useState(
     old?.formId ??
@@ -306,7 +308,7 @@ function Create({ old }: { old?: Application }) {
                 .filter((b) => b.year === org.year)
                 .map((b) => (
                   <option key={b.id} value={b.id}>
-                    {b.name}
+                    {labels.get(b.id)}
                   </option>
                 ))}
             </Field>
