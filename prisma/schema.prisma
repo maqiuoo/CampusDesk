@@ -1,0 +1,340 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model Rate {
+  id      String   @id
+  count   Int
+  expires DateTime
+}
+
+model Organization {
+  orgId          String   @id
+  createdAt      DateTime @default(now()) @db.Timestamptz
+  name           String
+  kind           String
+  year           Int
+  startMonth     Int      @default(4)
+  threshold      Int      @default(500000)
+  early          Int      @default(15)
+  grace          Int      @default(15)
+  block          Boolean  @default(true)
+  closed         String[]
+  reportTemplate String   @default("進捗・課題・次の予定")
+  positions      String[]
+  resume         Boolean  @default(false)
+  aiLimit        Int      @default(30)
+  demo           Boolean  @default(false)
+}
+
+model Member {
+  id        String   @id @default(uuid())
+  orgId     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  userId    String
+  name      String
+  role      String
+  active    Boolean  @default(true)
+
+  @@unique([orgId, id])
+  @@unique([orgId, userId])
+}
+
+model Assignment {
+  id        String    @id @default(uuid())
+  orgId     String
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  memberId  String
+  position  String
+  from      DateTime  @db.Timestamptz
+  until     DateTime? @db.Timestamptz
+
+  @@unique([orgId, id])
+}
+
+model Invite {
+  id        String   @id @default(uuid())
+  orgId     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  digest    String   @unique
+  expires   DateTime
+  role      String
+  position  String?
+  used      Boolean  @default(false)
+
+  @@unique([orgId, id])
+}
+
+model Form {
+  id        String   @id @default(uuid())
+  orgId     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  name      String
+  kind      String
+  route     String[]
+  extra     String?
+  fields    Json     @default("[]")
+  version   Int      @default(1)
+
+  @@unique([orgId, id])
+}
+
+model Budget {
+  id        String   @id @default(uuid())
+  orgId     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  name      String
+  total     Int
+  year      Int
+
+  @@unique([orgId, id])
+}
+
+model Entry {
+  id        String   @id @default(uuid())
+  orgId     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  budgetId  String
+  requestId String
+  kind      String
+  amount    Int
+
+  @@unique([orgId, id])
+}
+
+model Application {
+  id        String   @id @default(uuid())
+  orgId     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  memberId  String
+  formId    String
+  version   Int
+  title     String
+  amount    Int
+  body      String
+  values    Json
+  fields    Json
+  budgetId  String?
+  bookingId String?
+  status    String
+  steps     Json
+  step      Int      @default(0)
+  external  Boolean  @default(false)
+  file      String?
+
+  @@unique([orgId, id])
+  @@index([orgId, status, createdAt])
+}
+
+model Event {
+  id        String   @id @default(uuid())
+  orgId     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  requestId String
+  memberId  String
+  action    String
+  note      String
+
+  @@unique([orgId, id])
+}
+
+model Resource {
+  id        String   @id @default(uuid())
+  orgId     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  name      String
+  place     String
+  training  Boolean
+  approval  Boolean
+  minutes   Int
+  memberId  String
+
+  @@unique([orgId, id])
+}
+
+model Qualification {
+  id         String   @id @default(uuid())
+  orgId      String
+  createdAt  DateTime @default(now()) @db.Timestamptz
+  resourceId String
+  memberId   String
+  until      DateTime @db.Timestamptz
+
+  @@unique([orgId, id])
+  @@unique([orgId, resourceId, memberId])
+}
+
+model Booking {
+  id          String    @id @default(uuid())
+  orgId       String
+  createdAt   DateTime  @default(now()) @db.Timestamptz
+  memberId    String
+  resourceId  String
+  start       DateTime  @db.Timestamptz
+  end         DateTime  @db.Timestamptz
+  actualStart DateTime? @db.Timestamptz
+  actualEnd   DateTime? @db.Timestamptz
+  status      String
+
+  @@unique([orgId, id])
+  @@index([orgId, resourceId, start])
+}
+
+model Meeting {
+  id         String   @id @default(uuid())
+  orgId      String
+  createdAt  DateTime @default(now()) @db.Timestamptz
+  name       String
+  start      DateTime @db.Timestamptz
+  presenters String[]
+  absent     String[]
+
+  @@unique([orgId, id])
+}
+
+model Report {
+  id        String   @id @default(uuid())
+  orgId     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  memberId  String
+  week      String
+  body      String
+  draft     Boolean
+  version   Int      @default(1)
+
+  @@unique([orgId, id])
+  @@unique([orgId, memberId, week])
+}
+
+model Due {
+  id        String   @id @default(uuid())
+  orgId     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  name      String
+  base      String
+  offset    Int
+  unit      String
+  date      String
+  year      Int
+  done      Boolean  @default(false)
+  reminded  Boolean  @default(false)
+
+  @@unique([orgId, id])
+}
+
+model Notice {
+  id        String   @id @default(uuid())
+  orgId     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  memberId  String
+  message   String
+  link      String
+  seen      Boolean  @default(false)
+  mailed    Boolean  @default(false)
+  key       String?
+
+  @@unique([orgId, id])
+  @@unique([orgId, key])
+}
+
+model Audit {
+  id        String   @id @default(uuid())
+  orgId     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  memberId  String
+  action    String
+  target    String
+  before    String
+  after     String
+
+  @@unique([orgId, id])
+}
+
+model Replay {
+  id        String   @id @default(uuid())
+  orgId     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  memberId  String
+  key       String
+  hash      String
+  response  Json
+
+  @@unique([orgId, id])
+  @@unique([orgId, memberId, key])
+}
+
+model AiRun {
+  id        String   @id @default(uuid())
+  orgId     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  memberId  String
+  hash      String
+  model     String
+  feature   String
+  tokens    Int
+  ms        Int
+  ok        Boolean
+
+  @@unique([orgId, id])
+}
