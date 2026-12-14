@@ -1,0 +1,86 @@
+# CampusDesk
+
+研究室・サークルの申請・予約・定例を一か所にまとめる、テナント分離・自動テスト・AI 評価で品質を担保した団体運営 SaaS
+
+[![CI](https://github.com/maqiuoo/CampusDesk/actions/workflows/ci.yml/badge.svg)](https://github.com/maqiuoo/CampusDesk/actions/workflows/ci.yml)　[操作デモ](docs/05-ui/request.gif)　[API 定義](docs/04-api/openapi.json)　[設計判断](docs/03-architecture/decisions.md)
+
+初めて使う方・開発者向けの導入ガイド · 2026-12-14
+
+## 3 分で試す
+
+「デモを試す」から桜坂情報研究室を開きます。左下の Demo で役割を選び、左上で写真サークルに切り替えられます。言語は右上の地球アイコンから日本語・英語・簡体字中国語を選びます。
+
+1. **member** で新規申請を開き、AI 欄に「品名：USBメモリ 税込 3,000円」を貼り付けます。品名を編集して確認し、申請します。
+2. **owner** の対応待ちから承認します。member に戻って発注、納品を記録します。
+3. **inspector** が検収し、member が完了にします。**viewer** で読み取り画面を確認できます。
+
+![桜坂情報研究室のダッシュボード](docs/05-ui/dashboard.webp)
+
+<details>
+<summary>申請の下書き、確認、提出を GIF で見る</summary>
+
+![購入申請の操作例](docs/05-ui/request.gif)
+
+</details>
+
+## 解決する課題
+
+購入の相談と納品記録が別々だと、検収が残っているか分かりません。申請の履歴から現在の担当者と次の操作を確認できます。
+設備の共用では、講習の有効期限と予約の重複をサーバーが確認します。
+年度交代時には、発表順、週報、提出期限と進行中の承認を引き継げます。[調査と実装範囲](docs/01-product/scope.md)
+
+## 構成
+
+```mermaid
+flowchart LR
+  Browser["React / TanStack Query / IndexedDB"] --> Next["Next.js 16 App Router"]
+  Next --> Auth["Better Auth / Argon2id"]
+  Next --> Service["Zod / Application services"]
+  Service --> Rules["Domain rules"]
+  Service --> DB["Prisma 6 / PostgreSQL 17"]
+  Service --> S3["Private S3"]
+  Service --> AI["Mock / Anthropic"]
+  Jobs["Worker / Cron"] --> DB
+  Jobs --> Mail["SMTP"]
+```
+
+TypeScript strict、React Hook Form、Radix Dialog、Tailwind CSS、next-intl を使用します。[ER 図と処理の流れ](docs/03-architecture/model.md)
+
+- [団体境界](docs/03-architecture/decisions.md#adr-02)をトランザクションごとの RLS と複合外部キーで守ります。
+- [承認エンジン](docs/articles/approval.md)は申請時点で役職を個人に解決し、申請者を除外します。
+- [二重予約の防止](docs/articles/booking.md)には半開区間と PostgreSQL の排他制約を使います。
+- [オフライン操作](docs/03-architecture/decisions.md#adr-07)を本人のキューに記録し、接続後に順番に再送します。
+- [AI 評価](docs/08-ai/eval-report.md)では正解データと棄却例を固定し、変更前後を比較できます。
+
+## ローカル起動
+
+Node 24、pnpm 10.28.2、Docker Compose v2 を用意し、リポジトリ直下で実行します。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run setup
+pnpm dev
+```
+
+ブラウザーで http://localhost:3000 を開きます。初回セットアップは .env を自動生成し、PostgreSQL、SeaweedFS、Mailpit を起動してマイグレーションとデモデータの投入を行います。メールは http://localhost:8025 で確認できます。定期処理は別端末で `pnpm jobs` を実行します。
+
+## 開発・品質
+
+画面は `src/app` と `src/features`、入出力は `src/shared`、業務処理は `src/server` に置きます。ドメインから DB や React への依存を ESLint で制限します。API を変更したら `pnpm openapi` で定義と型を更新します。
+
+```sh
+pnpm lint && pnpm typecheck && pnpm test --coverage
+pnpm eval
+pnpm exec playwright install --with-deps
+pnpm build && pnpm test:e2e
+```
+
+2026-12-14 のローカル計測でドメイン行カバレッジ 100%、サーバー 78.53%、1 万件の申請一覧 API の p95 は 21.47 ms。Playwright は 3 ブラウザーで計 36 件、Mock の回帰用 32 例が成功しました。モバイルのトップは Lighthouse Performance 88、LCP 3.61 秒で、目標の 2.5 秒を超えています。[測定条件と未検証項目](docs/06-quality/results.md)・[デプロイと復旧](docs/07-operations/runbook.md)
+
+## 既知の制限・次の検証
+
+セッションプレビューは一時環境です。常設デプロイ、実機 iOS でのオフライン動作、実団体での 2 週間の試用、外部モデルとの比較は未実施です。大規模団体向けの画面分割取得と翻訳監査を予定しています。[変更履歴](CHANGELOG.md)
+
+## ライセンス・データ
+
+デモの氏名、申請、団体は架空です。共同デモでは入力がほかの利用者にも見えます。学校の正式な申請・検収・支払手続きは各大学で行ってください。コードの再配布ライセンスは未設定です。
