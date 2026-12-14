@@ -210,7 +210,8 @@ test("weekly drafts are private, stale versions conflict, and former officers ca
       name: "Report",
     })
   ).id;
-  const pending = await member.run("requests", {
+  // Owner also holds 助教, so make them the applicant to leave one eligible approver.
+  const pending = await admin.run("requests", {
     formId,
     title: "Report",
     body: "Notes",
