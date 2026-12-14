@@ -3,11 +3,11 @@ import { ensure } from "@/server/domain/rules";
 import { respond } from "@/server/http";
 import { z } from "zod";
 export function POST(req: Request) {
-  return respond(req, async (req) => {
+  return respond(req, async (readRequest) => {
     ensure(process.env.DEMO === "true", "missing", 404);
     const { account } = z
       .object({ account: z.enum(["owner", "member", "viewer", "inspector"]) })
-      .parse(await req.json());
+      .parse(await (await readRequest()).json());
     const email = account + "@demo.invalid";
     const result = await makeAuth(origin(req.headers)).api.signInEmail({
       body: { email, password: sign(email) },

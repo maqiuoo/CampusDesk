@@ -5,7 +5,7 @@ export function GET(req: Request) {
   return makeAuth(origin(req.headers)).handler(req);
 }
 export function POST(req: Request) {
-  return respond(req, async (req) => {
+  return respond(req, async (readRequest) => {
     const path = new URL(req.url).pathname;
     ensure(
       [
@@ -15,8 +15,9 @@ export function POST(req: Request) {
         "/api/auth/sign-in/social",
       ].includes(path),
     );
+    const request = await readRequest();
     if (path.endsWith("email")) {
-      const { email } = await req.clone().json();
+      const { email } = await request.clone().json();
       ensure(
         typeof email === "string" &&
           !email.toLowerCase().trim().endsWith("@demo.invalid"),
@@ -25,6 +26,6 @@ export function POST(req: Request) {
       );
       await limit("login" + email.toLowerCase(), 10);
     }
-    return makeAuth(origin(req.headers)).handler(req);
+    return makeAuth(origin(request.headers)).handler(request);
   });
 }

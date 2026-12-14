@@ -3,15 +3,17 @@ import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { Problem, ensure } from "./domain/rules";
 import { origin } from "./auth";
-async function guard(req: Request) {
+const maxBytes = 4_400_000;
+function guardHeaders(req: Request) {
   ensure(req.headers.get("origin") === origin(req.headers), "origin");
   ensure(
     req.headers.get("content-type")?.split(";")[0] === "application/json",
     "invalid",
     415,
   );
-  const max = 4_400_000;
-  ensure(Number(req.headers.get("content-length")) <= max, "size", 413);
+  ensure(Number(req.headers.get("content-length")) <= maxBytes, "size", 413);
+}
+async function readRequest(req: Request) {
   if (!req.body) return req;
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -20,7 +22,7 @@ async function guard(req: Request) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > max) {
+    if (size > maxBytes) {
       void reader.cancel().catch(() => {});
       throw new Problem("size", 413);
     }
@@ -34,13 +36,15 @@ async function guard(req: Request) {
 }
 export async function respond(
   req: Request,
-  fn: (request: Request) => Promise<unknown>,
+  fn: (read: () => Promise<Request>) => Promise<unknown>,
 ) {
   const requestId = randomUUID(),
     start = Date.now();
   let response: Response;
   try {
-    const result = await fn(req.method === "POST" ? await guard(req) : req);
+    if (req.method === "POST") guardHeaders(req);
+    // Protected routes can reject signed-out requests before consuming the body.
+    const result = await fn(() => readRequest(req));
     response = result instanceof Response ? result : Response.json(result);
   } catch (e) {
     let err: Problem;

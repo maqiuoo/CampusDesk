@@ -7,7 +7,7 @@ import { mutate, workspace } from "@/server/services/api";
 import { read } from "@/server/services/read";
 type Args = { params: Promise<{ org: string; op: string }> };
 export function POST(req: Request, { params }: Args) {
-  return respond(req, async (req) => {
+  return respond(req, async (readRequest) => {
     const { org, op } = await params,
       user = await current();
     ensure(user, "login", 401);
@@ -16,7 +16,7 @@ export function POST(req: Request, { params }: Args) {
       slug.parse(org),
       user.id,
       op as Operation,
-      await req.json(),
+      await (await readRequest()).json(),
       z.uuid().parse(req.headers.get("Idempotency-Key")),
       req.headers.get("X-Member"),
     );
