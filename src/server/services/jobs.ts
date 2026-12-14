@@ -51,13 +51,23 @@ export async function jobs(now = new Date()) {
           });
       }
     });
-    if (smtp)
-      await tenant(orgId, async (tx) => {
-        await lock(tx, orgId + "mail");
-        for (const n of await tx.notice.findMany({
-          where: { orgId, mailed: false },
-          take: 20,
-        })) {
+    if (!smtp) continue;
+    const pending = await tenant(orgId, (tx) =>
+      tx.notice.findMany({
+        where: { orgId, mailed: false },
+        select: { id: true },
+        orderBy: { createdAt: "asc" },
+        take: 20,
+      }),
+    );
+    for (const { id } of pending) {
+      try {
+        await tenant(orgId, async (tx) => {
+          await lock(tx, orgId + "mail" + id);
+          const n = await tx.notice.findFirst({
+            where: { orgId, id, mailed: false },
+          });
+          if (!n) return;
           const m = await tx.member.findFirst({
             where: { orgId, id: n.memberId, active: true },
           });
@@ -74,8 +84,12 @@ export async function jobs(now = new Date()) {
             where: { id: n.id },
             data: { mailed: true },
           });
-        }
-      });
+        });
+      } catch {
+        // Keep this notice pending without rolling back earlier deliveries.
+        console.error({ event: "notice_delivery_failed", orgId, id });
+      }
+    }
   }
   return { count: all.length };
 }
