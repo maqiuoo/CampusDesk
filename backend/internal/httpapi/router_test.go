@@ -9,23 +9,58 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/maqiuoo/CampusDesk/backend/internal/exports"
+	"github.com/maqiuoo/CampusDesk/backend/internal/budget"
 )
 
 type fakeReports struct{ Reports }
 
-func (fakeReports) Create(_ context.Context, a exports.Actor, year int32, key string) (exports.Job, error) {
-	if a.Org != "test-lab" || a.User != "owner" {
-		return exports.Job{}, exports.ErrForbidden
+func (fakeReports) Transfer(_ context.Context, a budget.Actor, input budget.TransferInput, key string) (string, error) {
+	if a.User != "owner" {
+		return "", budget.ErrForbidden
 	}
-	if year != 2026 {
-		return exports.Job{}, exports.ErrYear
+	if input.Amount > 1000 {
+		return "", budget.ErrFunds
 	}
-	return exports.Job{ID: key, Year: year, Status: "queued"}, nil
+	return key, nil
 }
 
-func (fakeReports) Get(_ context.Context, a exports.Actor, id string) (exports.Job, error) {
-	return exports.Job{ID: id, Year: 2026, Status: "ready"}, nil
+func TestTransfer(t *testing.T) {
+	router := New(fakeReports{}, "test", nil)
+	for _, tc := range []struct {
+		user, body string
+		status     int
+	}{
+		{"owner", `{"amount":1000}`, 200},
+		{"viewer", `{"amount":1000}`, 403},
+		{"owner", `{"amount":1001}`, 409},
+		{"owner", `{"amount":1.5}`, 400},
+		{"owner", `{"amount":1,"role":"Admin"}`, 400},
+		{"owner", `{"amount":1}{}`, 400},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/v1/test-lab/transfers", strings.NewReader(tc.body))
+		req.Header.Set("X-Campus-User", tc.user)
+		req.Header.Set("Authorization", "Bearer test")
+		req.Header.Set("Idempotency-Key", uuid.NewString())
+		result := httptest.NewRecorder()
+		router.ServeHTTP(result, req)
+		if result.Code != tc.status || !json.Valid(result.Body.Bytes()) {
+			t.Fatalf("%d %s", result.Code, result.Body)
+		}
+	}
+}
+
+func (fakeReports) Create(_ context.Context, a budget.Actor, year int32, key string) (budget.Job, error) {
+	if a.Org != "test-lab" || a.User != "owner" {
+		return budget.Job{}, budget.ErrForbidden
+	}
+	if year != 2026 {
+		return budget.Job{}, budget.ErrYear
+	}
+	return budget.Job{ID: key, Year: year, Status: "queued"}, nil
+}
+
+func (fakeReports) Get(_ context.Context, a budget.Actor, id string) (budget.Job, error) {
+	return budget.Job{ID: id, Year: 2026, Status: "ready"}, nil
 }
 
 func TestCreate(t *testing.T) {

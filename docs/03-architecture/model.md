@@ -17,6 +17,9 @@ erDiagram
   Application ||--o{ Entry : posts
   Organization ||--o{ Budget : allocates
   Budget ||--o{ Entry : records
+  Budget ||--o{ BudgetTransfer : source
+  Budget ||--o{ BudgetTransfer : destination
+  Member ||--o{ BudgetTransfer : authorizes
   Member ||--o{ BudgetExport : generates
   Organization ||--o{ Resource : owns
   Resource ||--o{ Qualification : requires

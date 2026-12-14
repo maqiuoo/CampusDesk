@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/maqiuoo/CampusDesk/backend/internal/exports"
+	"github.com/maqiuoo/CampusDesk/backend/internal/budget"
 	"github.com/maqiuoo/CampusDesk/backend/internal/httpapi"
 )
 
@@ -49,7 +49,7 @@ func serve() error {
 	if port == "" {
 		port = "8080"
 	}
-	svc := exports.New(pool)
+	svc := budget.New(pool)
 	server := &http.Server{
 		Addr: ":" + port, Handler: httpapi.New(svc, token, pool.Ping),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,

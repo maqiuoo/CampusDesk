@@ -17,14 +17,15 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
-	"github.com/maqiuoo/CampusDesk/backend/internal/exports"
+	"github.com/maqiuoo/CampusDesk/backend/internal/budget"
 )
 
 type Reports interface {
-	Create(context.Context, exports.Actor, int32, string) (exports.Job, error)
-	List(context.Context, exports.Actor, int32, int32, int32) ([]exports.Job, error)
-	Get(context.Context, exports.Actor, string) (exports.Job, error)
-	File(context.Context, exports.Actor, string) ([]byte, error)
+	Transfer(context.Context, budget.Actor, budget.TransferInput, string) (string, error)
+	Create(context.Context, budget.Actor, int32, string) (budget.Job, error)
+	List(context.Context, budget.Actor, int32, int32, int32) ([]budget.Job, error)
+	Get(context.Context, budget.Actor, string) (budget.Job, error)
+	File(context.Context, budget.Actor, string) ([]byte, error)
 }
 
 type api struct {
@@ -35,8 +36,9 @@ type api struct {
 
 var invalid = errors.New("invalid")
 var codeStatus = map[error]int{
-	invalid: 400, exports.ErrForbidden: 403, exports.ErrMissing: 404, exports.ErrPending: 409,
-	exports.ErrConflict: 409, exports.ErrLimit: 429, exports.ErrYear: 422,
+	budget.ErrTransfer: 400, budget.ErrFunds: 409, budget.ErrFiscalYear: 422, budget.ErrCapacity: 409,
+	invalid: 400, budget.ErrForbidden: 403, budget.ErrMissing: 404, budget.ErrPending: 409,
+	budget.ErrConflict: 409, budget.ErrLimit: 429, budget.ErrYear: 422,
 }
 var slug = regexp.MustCompile("^[a-z][a-z0-9-]{2,39}$")
 
@@ -57,7 +59,7 @@ func New(reports Reports, token string, health func(context.Context) error) http
 		r.Use(func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if token == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) != 1 {
-					problem(w, exports.ErrForbidden)
+					problem(w, budget.ErrForbidden)
 					return
 				}
 				next.ServeHTTP(w, r)
@@ -67,6 +69,7 @@ func New(reports Reports, token string, health func(context.Context) error) http
 			w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 			fmt.Fprintf(w, "campus_requests_total %d\ncampus_errors_total %d\n", a.requests.Load(), a.failures.Load())
 		})
+		r.With(identity).Post("/v1/{org}/transfers", a.transfer)
 		r.Route("/v1/{org}/exports", func(r chi.Router) {
 			r.Use(identity)
 			r.Get("/", a.list)
@@ -99,7 +102,7 @@ type actorKey struct{}
 
 func identity(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		a := exports.Actor{Org: chi.URLParam(r, "org"), User: r.Header.Get("X-Campus-User")}
+		a := budget.Actor{Org: chi.URLParam(r, "org"), User: r.Header.Get("X-Campus-User")}
 		if !slug.MatchString(a.Org) || a.User == "" {
 			problem(w, invalid)
 			return
@@ -109,7 +112,7 @@ func identity(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, actorKey{}, a)))
 	})
 }
-func actor(r *http.Request) exports.Actor { return r.Context().Value(actorKey{}).(exports.Actor) }
+func actor(r *http.Request) budget.Actor { return r.Context().Value(actorKey{}).(budget.Actor) }
 
 func jsonResponse(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
@@ -131,22 +134,44 @@ func problem(w http.ResponseWriter, err error) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"code": code, "status": status, "requestId": w.Header().Get("X-Request-Id")})
 }
 
-func (a *api) create(w http.ResponseWriter, r *http.Request) {
+func decodeWrite(w http.ResponseWriter, r *http.Request, body any) (string, bool) {
 	key, err := uuid.Parse(r.Header.Get("Idempotency-Key"))
-	if err != nil {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	dec.DisallowUnknownFields()
+	if err != nil || dec.Decode(body) != nil || dec.Decode(new(any)) != io.EOF {
 		problem(w, invalid)
+		return "", false
+	}
+	return key.String(), true
+}
+
+func (a *api) transfer(w http.ResponseWriter, r *http.Request) {
+	var input budget.TransferInput
+	key, ok := decodeWrite(w, r, &input)
+	if !ok {
 		return
 	}
+	id, err := a.reports.Transfer(r.Context(), actor(r), input, key)
+	if err != nil {
+		problem(w, err)
+		return
+	}
+	jsonResponse(w, 200, map[string]string{"id": id})
+}
+
+func (a *api) create(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Year int32 `json:"year"`
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || dec.Decode(new(any)) != io.EOF || body.Year < 1900 || body.Year > 9999 {
+	key, ok := decodeWrite(w, r, &body)
+	if !ok {
+		return
+	}
+	if body.Year < 1900 || body.Year > 9999 {
 		problem(w, invalid)
 		return
 	}
-	job, err := a.reports.Create(r.Context(), actor(r), body.Year, key.String())
+	job, err := a.reports.Create(r.Context(), actor(r), body.Year, key)
 	if err != nil {
 		problem(w, err)
 		return

@@ -139,6 +139,22 @@ export async function snapshot(c: Context) {
       orderBy: { createdAt: "asc" },
     }),
     budgets: await tx.budget.findMany({ where, orderBy }),
+    transfers: admin
+      ? await tx.budgetTransfer.findMany({
+          where,
+          orderBy,
+          take: 10,
+          select: {
+            id: true,
+            memberId: true,
+            createdAt: true,
+            fromId: true,
+            toId: true,
+            amount: true,
+            reason: true,
+          },
+        })
+      : [],
     entries: await tx.entry.findMany({ where }),
     resources: await tx.resource.findMany({ where, orderBy }),
     qualifications: await tx.qualification.findMany({ where }),

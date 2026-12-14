@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { operations, createOrg, join } from "../src/shared/schema";
-import { exportInput, exportJob } from "../src/shared/exports";
+import { exportInput, exportJob, transferInput } from "../src/shared/exports";
 const paths: Record<string, object> = {};
 for (const [op, schema] of Object.entries({
   ...operations,
@@ -120,6 +120,42 @@ const problem = {
 const description =
   "Better Auth session cookie. Active Owner or Admin. Only the creator can access a report within 24 hours.";
 const reports = "/{org}/exports";
+paths["/{org}/transfers"] = {
+  post: {
+    operationId: "transferBudget",
+    description:
+      "Owner or Admin. Move available JPY between distinct categories in the same fiscal year. Reusing a key with the same member and payload returns the original receipt.",
+    parameters: [
+      org,
+      { in: "header", name: "Idempotency-Key", required: true, schema: uuid },
+    ],
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": { schema: z.toJSONSchema(transferInput) },
+      },
+    },
+    responses: {
+      200: {
+        description: "Transfer receipt",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["id"],
+              properties: { id: uuid },
+            },
+          },
+        },
+      },
+      default: {
+        ...problem,
+        description:
+          "400 invalid · 401 login · 403 forbidden · 404 not_found · 409 budget / allocation_limit / idempotency_conflict · 422 different_year · 503 unavailable",
+      },
+    },
+  },
+};
 paths[reports] = {
   post: {
     operationId: "createBudgetExport",

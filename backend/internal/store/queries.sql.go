@@ -27,6 +27,28 @@ func (q *Queries) Admin(ctx context.Context, arg AdminParams) (string, error) {
 	return id, err
 }
 
+const allocation = `-- name: Allocation :one
+SELECT b.name,b.year,b.total FROM "Budget" b WHERE b."orgId"=$1 AND b.id=$2
+`
+
+type AllocationParams struct {
+	OrgId string
+	ID    string
+}
+
+type AllocationRow struct {
+	Name  string
+	Year  int32
+	Total int32
+}
+
+func (q *Queries) Allocation(ctx context.Context, arg AllocationParams) (AllocationRow, error) {
+	row := q.db.QueryRow(ctx, allocation, arg.OrgId, arg.ID)
+	var i AllocationRow
+	err := row.Scan(&i.Name, &i.Year, &i.Total)
+	return i, err
+}
+
 const audit = `-- name: Audit :exec
 INSERT INTO "Audit" (id,"orgId","memberId",action,target,before,after)
 VALUES (gen_random_uuid()::text,$1,$2,'budget.export',$3,'',$4)
@@ -44,6 +66,30 @@ func (q *Queries) Audit(ctx context.Context, arg AuditParams) error {
 		arg.OrgId,
 		arg.MemberId,
 		arg.Target,
+		arg.After,
+	)
+	return err
+}
+
+const auditTransfer = `-- name: AuditTransfer :exec
+INSERT INTO "Audit" (id,"orgId","memberId",action,target,before,after)
+VALUES (gen_random_uuid()::text,$1,$2,'budget.transfer',$3,$4,$5)
+`
+
+type AuditTransferParams struct {
+	OrgId    string
+	MemberId string
+	Target   string
+	Before   string
+	After    string
+}
+
+func (q *Queries) AuditTransfer(ctx context.Context, arg AuditTransferParams) error {
+	_, err := q.db.Exec(ctx, auditTransfer,
+		arg.OrgId,
+		arg.MemberId,
+		arg.Target,
+		arg.Before,
 		arg.After,
 	)
 	return err
@@ -114,6 +160,23 @@ func (q *Queries) Claim(ctx context.Context, orgid string) (ClaimRow, error) {
 		&i.Status,
 	)
 	return i, err
+}
+
+const committedAndSpent = `-- name: CommittedAndSpent :one
+SELECT coalesce(sum(CASE kind WHEN 'release' THEN -amount ELSE amount END),0)::bigint AS used
+FROM "Entry" WHERE "orgId"=$1 AND "budgetId"=$2
+`
+
+type CommittedAndSpentParams struct {
+	OrgId    string
+	BudgetId string
+}
+
+func (q *Queries) CommittedAndSpent(ctx context.Context, arg CommittedAndSpentParams) (int64, error) {
+	row := q.db.QueryRow(ctx, committedAndSpent, arg.OrgId, arg.BudgetId)
+	var used int64
+	err := row.Scan(&used)
+	return used, err
 }
 
 const countRecent = `-- name: CountRecent :one
@@ -322,8 +385,27 @@ func (q *Queries) Job(ctx context.Context, arg JobParams) (JobRow, error) {
 	return i, err
 }
 
+const lockBudget = `-- name: LockBudget :execrows
+SELECT pg_advisory_xact_lock(hashtextextended(id,0))
+FROM "Budget" WHERE "orgId"=$1 AND id=$2
+`
+
+type LockBudgetParams struct {
+	OrgId string
+	ID    string
+}
+
+// Same transaction lock as TypeScript's decide(). Never lock an unrelated tenant.
+func (q *Queries) LockBudget(ctx context.Context, arg LockBudgetParams) (int64, error) {
+	result, err := q.db.Exec(ctx, lockBudget, arg.OrgId, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const lockCreator = `-- name: LockCreator :one
-SELECT id FROM "Member" WHERE "orgId"=$1 AND "userId"=$2 AND active AND role IN ('Owner','Admin') FOR UPDATE
+SELECT id FROM "Member" WHERE "orgId"=$1 AND "userId"=$2 AND active AND role IN ('Owner','Admin') FOR NO KEY UPDATE
 `
 
 type LockCreatorParams struct {
@@ -331,11 +413,37 @@ type LockCreatorParams struct {
 	UserId string
 }
 
+// Allow concurrent FK checks (e.g. approval audit) while serializing admin writes.
 func (q *Queries) LockCreator(ctx context.Context, arg LockCreatorParams) (string, error) {
 	row := q.db.QueryRow(ctx, lockCreator, arg.OrgId, arg.UserId)
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const moveAllocation = `-- name: MoveAllocation :execrows
+UPDATE "Budget" SET total = total + CASE id WHEN $2::text THEN -$3::integer ELSE $3 END
+WHERE "orgId"=$1 AND id IN ($2,$4::text)
+`
+
+type MoveAllocationParams struct {
+	OrgId       string
+	Source      string
+	Amount      int32
+	Destination string
+}
+
+func (q *Queries) MoveAllocation(ctx context.Context, arg MoveAllocationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveAllocation,
+		arg.OrgId,
+		arg.Source,
+		arg.Amount,
+		arg.Destination,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const purgeOld = `-- name: PurgeOld :exec
@@ -350,6 +458,36 @@ type PurgeOldParams struct {
 func (q *Queries) PurgeOld(ctx context.Context, arg PurgeOldParams) error {
 	_, err := q.db.Exec(ctx, purgeOld, arg.OrgId, arg.MemberId)
 	return err
+}
+
+const recordTransfer = `-- name: RecordTransfer :one
+INSERT INTO "BudgetTransfer" ("orgId","memberId",key,"fromId","toId",amount,reason)
+VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id
+`
+
+type RecordTransferParams struct {
+	OrgId    string
+	MemberId string
+	Key      string
+	FromId   string
+	ToId     string
+	Amount   int32
+	Reason   string
+}
+
+func (q *Queries) RecordTransfer(ctx context.Context, arg RecordTransferParams) (string, error) {
+	row := q.db.QueryRow(ctx, recordTransfer,
+		arg.OrgId,
+		arg.MemberId,
+		arg.Key,
+		arg.FromId,
+		arg.ToId,
+		arg.Amount,
+		arg.Reason,
+	)
+	var id string
+	err := row.Scan(&id)
+	return id, err
 }
 
 const retry = `-- name: Retry :execrows
@@ -424,4 +562,36 @@ func (q *Queries) Summary(ctx context.Context, arg SummaryParams) ([]SummaryRow,
 		return nil, err
 	}
 	return items, nil
+}
+
+const transferByKey = `-- name: TransferByKey :one
+SELECT id,"fromId","toId",amount,reason FROM "BudgetTransfer"
+WHERE "orgId"=$1 AND "memberId"=$2 AND key=$3
+`
+
+type TransferByKeyParams struct {
+	OrgId    string
+	MemberId string
+	Key      string
+}
+
+type TransferByKeyRow struct {
+	ID     string
+	FromId string
+	ToId   string
+	Amount int32
+	Reason string
+}
+
+func (q *Queries) TransferByKey(ctx context.Context, arg TransferByKeyParams) (TransferByKeyRow, error) {
+	row := q.db.QueryRow(ctx, transferByKey, arg.OrgId, arg.MemberId, arg.Key)
+	var i TransferByKeyRow
+	err := row.Scan(
+		&i.ID,
+		&i.FromId,
+		&i.ToId,
+		&i.Amount,
+		&i.Reason,
+	)
+	return i, err
 }

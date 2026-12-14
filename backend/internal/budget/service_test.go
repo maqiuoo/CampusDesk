@@ -1,4 +1,4 @@
-package exports
+package budget
 
 import (
 	"bytes"
@@ -43,7 +43,8 @@ func fixture(t *testing.T, pool *pgxpool.Pool, a Actor) {
 	check(t, err)
 }
 
-func TestQueue(t *testing.T) {
+func testPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("set TEST_DATABASE_URL to an isolated reports_test database")
@@ -51,10 +52,16 @@ func TestQueue(t *testing.T) {
 	ctx := t.Context()
 	pool, err := pgxpool.New(ctx, url)
 	check(t, err)
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	if pool.Config().ConnConfig.Database != "reports_test" || pool.Config().ConnConfig.User != "campus_app" {
 		t.Fatal("use campus_app on reports_test")
 	}
+	return pool
+}
+
+func TestQueue(t *testing.T) {
+	ctx := t.Context()
+	pool := testPool(t)
 	svc := New(pool)
 	a := Actor{"t-" + uuid.NewString(), uuid.NewString()}
 	other := Actor{"t-" + uuid.NewString(), a.User}

@@ -151,6 +151,21 @@ model Budget {
   @@unique([orgId, id])
 }
 
+model BudgetTransfer {
+  id        String   @id @default(dbgenerated("gen_random_uuid()::text"))
+  orgId     String
+  memberId  String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  key       String
+  fromId    String
+  toId      String
+  amount    Int
+  reason    String
+
+  @@unique([orgId, memberId, key])
+  @@index([orgId, createdAt(sort: Desc)], map: "transfer_history")
+}
+
 model BudgetExport {
   id          String   @id @default(dbgenerated("gen_random_uuid()::text"))
   orgId       String

@@ -3,7 +3,36 @@ SELECT id FROM "Member"
 WHERE "orgId"=$1 AND "userId"=$2 AND active AND role IN ('Owner','Admin');
 
 -- name: LockCreator :one
-SELECT id FROM "Member" WHERE "orgId"=$1 AND "userId"=$2 AND active AND role IN ('Owner','Admin') FOR UPDATE;
+-- Allow concurrent FK checks (e.g. approval audit) while serializing admin writes.
+SELECT id FROM "Member" WHERE "orgId"=$1 AND "userId"=$2 AND active AND role IN ('Owner','Admin') FOR NO KEY UPDATE;
+
+-- name: TransferByKey :one
+SELECT id,"fromId","toId",amount,reason FROM "BudgetTransfer"
+WHERE "orgId"=$1 AND "memberId"=$2 AND key=$3;
+
+-- name: LockBudget :execrows
+-- Same transaction lock as TypeScript's decide(). Never lock an unrelated tenant.
+SELECT pg_advisory_xact_lock(hashtextextended(id,0))
+FROM "Budget" WHERE "orgId"=$1 AND id=$2;
+
+-- name: Allocation :one
+SELECT b.name,b.year,b.total FROM "Budget" b WHERE b."orgId"=$1 AND b.id=$2;
+
+-- name: CommittedAndSpent :one
+SELECT coalesce(sum(CASE kind WHEN 'release' THEN -amount ELSE amount END),0)::bigint AS used
+FROM "Entry" WHERE "orgId"=$1 AND "budgetId"=$2;
+
+-- name: MoveAllocation :execrows
+UPDATE "Budget" SET total = total + CASE id WHEN sqlc.arg(source)::text THEN -sqlc.arg(amount)::integer ELSE sqlc.arg(amount) END
+WHERE "orgId"=$1 AND id IN (sqlc.arg(source),sqlc.arg(destination)::text);
+
+-- name: RecordTransfer :one
+INSERT INTO "BudgetTransfer" ("orgId","memberId",key,"fromId","toId",amount,reason)
+VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id;
+
+-- name: AuditTransfer :exec
+INSERT INTO "Audit" (id,"orgId","memberId",action,target,before,after)
+VALUES (gen_random_uuid()::text,$1,$2,'budget.transfer',$3,$4,$5);
 
 -- name: PurgeOld :exec
 DELETE FROM "BudgetExport" WHERE "orgId"=$1 AND "memberId"=$2 AND "createdAt" <= now()-interval '24 hours';

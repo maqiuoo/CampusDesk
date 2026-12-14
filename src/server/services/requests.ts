@@ -181,6 +181,7 @@ export async function decide(c: Context, v: Input<"decisions">) {
   let warning = false;
   if (r.budgetId && action !== "external") {
     const budgetId = r.budgetId;
+    // Go transfers take the same advisory lock before reading the ledger.
     await lock(tx, budgetId);
     const entry = { orgId, budgetId, requestId: r.id, amount: r.amount };
     if (status === "approved") {

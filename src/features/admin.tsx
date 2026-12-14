@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { BudgetExports } from "./exports";
+import { BudgetTransfers } from "./transfers";
 import { balance } from "@/server/domain/workflow";
 import {
   Panel,
@@ -95,6 +96,9 @@ function Budget() {
       {write && (admin || data.positions.some((p) => p.startsWith("会計"))) && (
         <div className="stack">
           {admin && <BudgetExports key={org.orgId + data.me.id} />}
+          {admin && (
+            <BudgetTransfers key={"transfers-" + org.orgId + data.me.id} />
+          )}
           <Panel
             title={
               t("予算費目を追加", "Add category", "添加预算科目") +

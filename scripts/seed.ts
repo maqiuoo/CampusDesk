@@ -37,6 +37,7 @@ async function prepare(tx: Tx, orgId: string) {
   if (!reset || day(org.createdAt) === day()) return false;
   const where = { orgId };
   await tx.budgetExport.deleteMany({ where });
+  await tx.budgetTransfer.deleteMany({ where });
   await tx.entry.deleteMany({ where });
   await tx.event.deleteMany({ where });
   await tx.application.deleteMany({ where });
@@ -130,6 +131,9 @@ async function seed() {
             name: "備品・消耗品費",
             total: 1500000,
           },
+        });
+        await tx.budget.create({
+          data: { orgId, year: org.year, name: "旅費", total: 100000 },
         });
         const resources =
           kind === "lab"

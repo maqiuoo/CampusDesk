@@ -15,7 +15,8 @@ Windows では Docker Desktop を起動して、展開したフォルダーの `
 1. **member** で新規申請を開き、AI 欄に「品名：USBメモリ 税込 3,000円」を貼り付けます。品名を編集し、予算費目を指定して内容を確認し、申請します。
 2. **owner** の対応待ちから承認します。member に戻って発注、納品を記録します。
 3. **inspector** が検収し、member が完了にします。**viewer** で読み取り画面を確認できます。
-4. **owner** の「予算」で年度を選び、「CSVを作成」→「CSVを保存」。費目ごとの配分、見込、実績、残高を照合します。
+4. **owner** の「予算」で「備品・消耗品費」から「旅費」に 50,000 円を振り替えます。理由に「学会参加」と入力します。
+5. 同じ年度を選び、「CSVを作成」→「CSVを保存」。費目ごとの配分、見込、実績、残高を照合します。
 
 ![桜坂情報研究室のダッシュボード](docs/05-ui/dashboard.webp)
 
@@ -42,7 +43,7 @@ flowchart LR
   Service --> Rules["Domain rules"]
   Service -->|Prisma 6| DB["PostgreSQL 17"]
   Service --> S3["Private S3"]
-  Next -->|年度別 CSV / SSE| Go["Go 1.26 / Chi"]
+  Next -->|予算振替 / 年度別 CSV / SSE| Go["Go 1.26 / Chi"]
   Go -->|pgx / sqlc| DB
   Go --> Worker["Go workers × 2"]
   Worker --> DB
@@ -54,7 +55,7 @@ flowchart LR
 TypeScript strict、React Hook Form、Radix Dialog、Tailwind CSS、next-intl を使用します。[ER 図と処理の流れ](docs/03-architecture/model.md)
 
 - [TypeScript と Go の比較（中文・日本語）](docs/articles/typescript-go.md)では、3,000 円の申請が承認から年度集計までどう処理されるかを追い、開発と運用の違いを説明します。
-- [Go バックエンド](backend/README.md)で年度別の予算集計を非同期に実行します。並行リクエスト、停止後の再処理、SQL とメモリの実測結果を掲載しています。
+- [Go バックエンド](backend/README.md)で予算の振替を同期処理し、年度別の集計を非同期に実行します。承認と振替が同じ残高を使う場合の[競合テスト](e2e/flows.spec.ts)も実装しました。並行リクエスト、停止後の再処理、SQL とメモリの実測結果を掲載しています。
 - [団体境界](docs/03-architecture/decisions.md#adr-02)をトランザクションごとの RLS と複合外部キーで守ります。
 - [承認エンジン](docs/articles/approval.md)は申請時点で役職を個人に解決し、申請者を除外します。
 - [二重予約の防止](docs/articles/booking.md)には半開区間と PostgreSQL の排他制約を使います。
@@ -73,7 +74,7 @@ pnpm run setup
 pnpm dev
 ```
 
-ブラウザーで http://localhost:3000 を開きます。初回セットアップは .env を自動生成し、PostgreSQL、SeaweedFS、Mailpit を起動してマイグレーションとデモデータの投入を行い、Go のレポートサービスをビルドして起動します。メールは http://localhost:8025 で確認できます。定期処理は別端末で `pnpm jobs` を実行します。
+ブラウザーで http://localhost:3000 を開きます。初回セットアップは .env を自動生成し、PostgreSQL、SeaweedFS、Mailpit を起動してマイグレーションとデモデータの投入を行い、Go の予算サービスをビルドして起動します。メールは http://localhost:8025 で確認できます。定期処理は別端末で `pnpm jobs` を実行します。
 
 ## 開発・品質
 
@@ -86,7 +87,7 @@ pnpm exec playwright install --with-deps
 pnpm build && pnpm test:e2e
 ```
 
-2026-12-14 のローカル計測でドメイン行カバレッジ 100%、サーバー 78.43%、1 万件の申請一覧 API の p95 は 21.47 ms。Playwright は 3 ブラウザーで計 39 件、Mock の回帰用 32 例が成功しました。モバイルのトップは Lighthouse Performance 88、LCP 3.61 秒で、目標の 2.5 秒を超えています。[測定条件と未検証項目](docs/06-quality/results.md)・[デプロイと復旧](docs/07-operations/runbook.md)
+2026-12-14〜15 のローカル計測でドメイン行カバレッジ 100%、サーバー 74.92%、1 万件の申請一覧 API の p95 は 21.47 ms。Playwright は 3 ブラウザーで計 42 件、Mock の回帰用 32 例が成功しました。モバイルのトップは Lighthouse Performance 88、LCP 3.61 秒で、目標の 2.5 秒を超えています。[測定条件と未検証項目](docs/06-quality/results.md)・[デプロイと復旧](docs/07-operations/runbook.md)
 
 ## 既知の制限・次の検証
 

@@ -517,6 +517,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/{org}/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Owner or Admin. Move available JPY between distinct categories in the same fiscal year. Reusing a key with the same member and payload returns the original receipt. */
+        post: operations["transferBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/{org}/exports": {
         parameters: {
             query?: never;
@@ -1641,6 +1658,57 @@ export interface operations {
                         code?: string;
                         status?: number;
                         requestId?: string;
+                    };
+                };
+            };
+        };
+    };
+    transferBudget: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                org: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    fromId: string;
+                    /** Format: uuid */
+                    toId: string;
+                    amount: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Transfer receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            /** @description 400 invalid · 401 login · 403 forbidden · 404 not_found · 409 budget / allocation_limit / idempotency_conflict · 422 different_year · 503 unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        code: string;
+                        status: number;
+                        requestId: string;
                     };
                 };
             };

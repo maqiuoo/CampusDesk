@@ -150,14 +150,94 @@ test("02 submit, approve, order, receive, inspect and close", async () => {
   ).toEqual(["actual", "commit", "release"]);
   expect(data.requests.find((r) => r.id === id)?.status).toBe("closed");
 });
-test("annual budget report via Go, with owner-only history and CSV", async () => {
+test("Go transfer and TS approval contend for the same available balance", async () => {
+  const v = await purchase(7300);
+  const { id } = await send(student, "requests", v);
+  const { id: toId } = await send(owner, "budgets", {
+    name: "会議費",
+    total: 0,
+  });
+  const transfer = {
+    fromId: v.budgetId,
+    toId,
+    amount: 999000,
+    reason: "会場費",
+  };
+  const results = await Promise.all([
+    owner.request.post(base + "decisions", {
+      headers: { ...headers, "Idempotency-Key": randomUUID() },
+      data: { id, action: "approve", step: 0 },
+    }),
+    owner.request.post(base + "transfers", {
+      headers: { ...headers, "Idempotency-Key": randomUUID() },
+      data: transfer,
+    }),
+  ]);
+  expect(results.map((r) => r.status()).sort()).toEqual([200, 409]);
+  const rejected = results.find((r) => r.status() === 409)!;
+  expect((await rejected.json()).code).toBe("budget");
+  const snapshot = await state(owner);
+  const moved = results[1].status() === 200;
+  expect(snapshot.budgets.find((b) => b.id === v.budgetId)?.total).toBe(
+    moved ? 1000 : 1000000,
+  );
+  expect(snapshot.budgets.find((b) => b.id === toId)?.total).toBe(
+    moved ? 999000 : 0,
+  );
+  expect(snapshot.entries.filter((e) => e.requestId === id)).toHaveLength(
+    moved ? 0 : 1,
+  );
+});
+test("annual budget report includes a Go transfer and committed spending", async () => {
   const v = await purchase(7300);
   const { id } = await send(student, "requests", v);
   await send(owner, "decisions", { id, action: "approve", step: 0 });
   const { org } = await state(owner);
   await send(viewer, "exports", { year: org.year }, 403);
+  const { id: toId } = await send(owner, "budgets", {
+    name: "旅費",
+    total: 100000,
+  });
+  const transfer = {
+    fromId: v.budgetId,
+    toId,
+    amount: 50000,
+    reason: "学会参加",
+  };
+  await send(viewer, "transfers", transfer, 403);
+  await send(owner, "transfers", { ...transfer, reason: "𠮷".repeat(121) }, 400);
+  await send(
+    owner,
+    "transfers",
+    { ...transfer, amount: 992701, reason: "𠮷".repeat(120) },
+    409,
+  );
   const p = await owner.newPage();
   await p.goto("/" + slug + "/budget");
+  await p.getByLabel("振替元").selectOption(v.budgetId);
+  await p.getByLabel("振替先").selectOption(toId);
+  await p.getByLabel("振替額（円）").fill("50000");
+  await p.getByLabel("振替理由").fill(transfer.reason);
+  const receipt = p.waitForResponse((r) => r.url().endsWith("/transfers"));
+  await p.getByRole("button", { name: "振替を実行" }).click();
+  const saved = await receipt;
+  expect(saved.status()).toBe(200);
+  await expect(p.getByText("学会参加", { exact: false })).toBeVisible();
+  const key = saved.request().headers()["idempotency-key"]!;
+  const retry = await owner.request.post(base + "transfers", {
+    headers: { ...headers, "Idempotency-Key": key },
+    data: transfer,
+  });
+  expect(await retry.json()).toEqual(await saved.json());
+  const { transfers, logs } = await state(owner);
+  expect(transfers.filter((t) => t.toId === toId)).toHaveLength(1);
+  expect(
+    logs.filter(
+      (log) =>
+        log.target === transfers[0]!.id && log.action === "budget.transfer",
+    ),
+  ).toHaveLength(1);
+  expect((await state(viewer)).transfers).toEqual([]);
   const stream = p.waitForResponse((r) => r.url().endsWith("/events"));
   const created = p.waitForResponse(
     (r) => r.url().endsWith("/exports") && r.request().method() === "POST",
@@ -177,9 +257,9 @@ test("annual budget report via Go, with owner-only history and CSV", async () =>
   await expect(download).toHaveAttribute("href", file);
   const csv = await owner.request.get(file);
   expect(csv.status()).toBe(200);
-  expect(await csv.text()).toContain(
-    v.budgetId + ",備品,1000000,7300,0,992700",
-  );
+  const content = await csv.text();
+  expect(content).toContain(v.budgetId + ",備品,950000,7300,0,942700");
+  expect(content).toContain(toId + ",旅費,150000,0,0,150000");
   expect((await viewer.request.get(file)).status()).toBe(403);
   await scan(p);
   await capture(p, "budget-report");
