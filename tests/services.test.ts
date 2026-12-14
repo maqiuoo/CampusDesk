@@ -239,6 +239,14 @@ test("weekly drafts are private, stale versions conflict, and former officers ca
   expect((await admin.state()).dues).toContainEqual(
     expect.objectContaining({ id: due.id, date: "2026-12-10", done: true }),
   );
+  await admin.run("members", { memberId: officer, position: "設備管理者" });
+  const resource = await staff.run("resources", {
+    name: "Camera",
+    place: "Lab",
+    minutes: 60,
+    training: true,
+    approval: false,
+  });
   await admin.run("handover", {
     outgoing: officer,
     incoming: memberId,
@@ -246,6 +254,14 @@ test("weekly drafts are private, stale versions conflict, and former officers ca
   });
   const after = await staff.state();
   expect(after.me.role).toBe("OB");
+  expect(after.resources.find((r) => r.id === resource.id)?.memberId).toBe(
+    memberId,
+  );
+  await member.run("qualifications", {
+    resourceId: resource.id,
+    memberId: snapshot.me.id,
+    until: day(),
+  });
   expect(after.dues.some((d) => d.base === after.org.year + 1 + "-08-31")).toBe(
     true,
   );

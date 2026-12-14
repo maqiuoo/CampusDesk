@@ -244,6 +244,12 @@ export async function handover(c: Context, v: Input<"handover">) {
       from: now,
     })),
   });
+  if (active.some((a) => a.position === "設備管理者")) {
+    await tx.resource.updateMany({
+      where: { orgId, memberId: out.id },
+      data: { memberId: incoming.id },
+    });
+  }
   await tx.member.update({ where: { id: out.id }, data: { role: "OB" } });
   if (v.year > org.year)
     await annualDue(
