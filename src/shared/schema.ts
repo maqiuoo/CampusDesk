@@ -180,6 +180,7 @@ export const operations = {
     formId: id.optional(),
   }),
   files: z.object({
+    remaining: z.int().min(1).max(21).optional(),
     pdf: z
       .string()
       .max(4200000)

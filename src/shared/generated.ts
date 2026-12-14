@@ -1504,6 +1504,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    remaining?: number;
                     pdf: string;
                 };
             };

@@ -139,18 +139,15 @@ export function Assistant({
     </details>
   );
 }
-async function fileId(run: Run, file: File) {
-  if (file.size > 3145728 || file.type !== "application/pdf")
-    throw Error("PDF · 3 MB");
+async function fileId(run: Run, file: File, remaining: number) {
   const pdf = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(",")[1]!);
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
-  const result = await run("files", { pdf });
-  if (!result?.id) throw Error("PDF");
-  return result.id;
+  const result = await run("files", { pdf, remaining });
+  return result?.id;
 }
 function Create({ old }: { old?: Application }) {
   const { data, org, t, run, flash, msg, base, label } = useDesk();
@@ -195,15 +192,27 @@ function Create({ old }: { old?: Application }) {
                 "value",
               ) === "draft";
           try {
+            const uploads = Array.from(fd.values()).filter(
+              (value): value is File => value instanceof File && value.size > 0,
+            );
+            if (uploads.some((f) => f.size > 3145728 || f.type !== "application/pdf")) {
+              flash("PDF · 3 MB");
+              return;
+            }
+            // Check capacity for all pending PDFs before storing the first one.
+            let remaining = uploads.length;
             const dynamic: Record<string, string> = {};
             for (const [i, f] of defs.entries()) {
               const val = fd.get("v" + i);
-              dynamic[f.key] =
-                val instanceof File
-                  ? val.size
-                    ? await fileId(run, val)
-                    : (previous?.[f.key] ?? "")
+              if (val instanceof File && val.size) {
+                const id = await fileId(run, val, remaining--);
+                if (!id) return;
+                dynamic[f.key] = id;
+              } else {
+                dynamic[f.key] = val instanceof File
+                  ? (previous?.[f.key] ?? "")
                   : String(val ?? "");
+              }
               if (
                 form.kind === "correction" &&
                 (f.key === "開始" || f.key === "終了")
@@ -215,9 +224,11 @@ function Create({ old }: { old?: Application }) {
               return;
             }
             const attachment = fd.get("file") as File | null;
-            const file = attachment?.size
-              ? await fileId(run, attachment)
-              : (old?.file ?? undefined);
+            let file = old?.file ?? undefined;
+            if (attachment?.size) {
+              file = await fileId(run, attachment, remaining);
+              if (!file) return;
+            }
             const r = await run("requests", {
               id: old?.id,
               formId: fid,

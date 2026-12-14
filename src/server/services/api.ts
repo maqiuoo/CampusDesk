@@ -60,7 +60,7 @@ const handlers: {
     return { id: v.id };
   },
   ai: suggest,
-  files: (c, v) => upload(c, v.pdf),
+  files: (c, v) => upload(c, v.pdf, v.remaining),
 };
 export async function mutate<K extends Operation>(
   orgId: string,
