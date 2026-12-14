@@ -190,6 +190,11 @@ test("weekly drafts are private, stale versions conflict, and former officers ca
     body: "Notes",
     amount: 0,
   });
+  for (const change of [{ role: "Viewer" }, { remove: true }]) {
+    await expect(
+      admin.run("members", { memberId: officer, ...change }),
+    ).rejects.toMatchObject({ code: "pendingApproval" });
+  }
   const week = monday();
   const report = { body: "Weekly", week, version: 0, draft: true };
   await member.run("reports", report);

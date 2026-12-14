@@ -88,6 +88,11 @@ export function useLang() {
         "Limit of 100 uploads per member in each group.",
         "每人在每个团体最多上传 100 份附件。",
       ),
+      pendingApproval: t(
+        "担当者が一人の承認が残っています。先に決裁してください。",
+        "Complete pending approvals that only this member can decide first.",
+        "请先处理仅该成员可审批的申请。",
+      ),
       noApprover: t(
         "他のメンバーに承認の役職を割り当ててください。",
         "Assign another member to approve this step.",

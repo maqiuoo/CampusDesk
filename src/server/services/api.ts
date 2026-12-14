@@ -79,6 +79,9 @@ export async function mutate<K extends Operation>(
   return tenant(orgId, async (tx) => {
     await lock(tx, orgId + userId + key);
     if (op === "ai") await lock(tx, "ai" + orgId);
+    // Serialize changes to eligibility with creation of approval snapshots.
+    if (["requests", "members", "handover"].includes(op))
+      await lock(tx, "approval:" + orgId);
     const c = await context(tx, orgId, userId, op !== "decisions");
     ensure(!expected || c.me.id === expected);
     if (op === "decisions")

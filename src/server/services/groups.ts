@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import type { Input, createOrg, join } from "@/shared/schema";
+import { steps, type Input, type createOrg, type join } from "@/shared/schema";
 import { digest } from "../auth";
 import {
   assignments,
@@ -163,6 +163,32 @@ export async function changeMember(c: Context, v: Input<"members">) {
   ensure(c.admin);
   const member = await lookup(c, v.memberId);
   ensure(!((v.remove || v.role) && member.role === "Owner"));
+  if (v.remove || v.role === "Viewer") {
+    const otherApprovers = await c.tx.member.findMany({
+      where: {
+        orgId: c.orgId,
+        active: true,
+        role: { not: "Viewer" },
+        id: { not: member.id },
+      },
+      select: { id: true },
+    });
+    const eligible = new Set(otherApprovers.map((m) => m.id));
+    const pending = await c.tx.application.findMany({
+      where: { orgId: c.orgId, status: "in_review" },
+      select: { steps: true, step: true },
+    });
+    for (const request of pending) {
+      for (const step of steps.parse(request.steps).slice(request.step)) {
+        ensure(
+          !step.people.includes(member.id) ||
+            step.people.some((id) => eligible.has(id)),
+          "pendingApproval",
+          409,
+        );
+      }
+    }
+  }
   if (v.position) {
     ensure(
       c.org.positions.includes(v.position) && (!v.until || v.until >= day()),
