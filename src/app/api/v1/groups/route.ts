@@ -4,7 +4,7 @@ import { ensure } from "@/server/domain/rules";
 import { respond } from "@/server/http";
 import { accept, create } from "@/server/services/groups";
 export function POST(req: Request) {
-  return respond(req, async () => {
+  return respond(req, async (req) => {
     const user = await current();
     ensure(user, "login", 401);
     await limit(user.id, 15);

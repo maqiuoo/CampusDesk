@@ -5,7 +5,7 @@ export function GET(req: Request) {
   return makeAuth(origin(req.headers)).handler(req);
 }
 export function POST(req: Request) {
-  return respond(req, async () => {
+  return respond(req, async (req) => {
     const path = new URL(req.url).pathname;
     ensure(
       [

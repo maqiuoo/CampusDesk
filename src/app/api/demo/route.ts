@@ -3,7 +3,7 @@ import { ensure } from "@/server/domain/rules";
 import { respond } from "@/server/http";
 import { z } from "zod";
 export function POST(req: Request) {
-  return respond(req, async () => {
+  return respond(req, async (req) => {
     ensure(process.env.DEMO === "true", "missing", 404);
     const { account } = z
       .object({ account: z.enum(["owner", "member", "viewer", "inspector"]) })

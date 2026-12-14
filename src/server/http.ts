@@ -3,22 +3,44 @@ import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { Problem, ensure } from "./domain/rules";
 import { origin } from "./auth";
-export function guard(req: Request) {
+async function guard(req: Request) {
   ensure(req.headers.get("origin") === origin(req.headers), "origin");
   ensure(
     req.headers.get("content-type")?.split(";")[0] === "application/json",
     "invalid",
     415,
   );
-  ensure(Number(req.headers.get("content-length")) <= 4400000, "size", 413);
+  const max = 4_400_000;
+  ensure(Number(req.headers.get("content-length")) <= max, "size", 413);
+  if (!req.body) return req;
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      void reader.cancel().catch(() => {});
+      throw new Problem("size", 413);
+    }
+    chunks.push(value);
+  }
+  return new Request(req.url, {
+    method: req.method,
+    headers: req.headers,
+    body: Buffer.concat(chunks),
+  });
 }
-export async function respond(req: Request, fn: () => Promise<unknown>) {
+export async function respond(
+  req: Request,
+  fn: (request: Request) => Promise<unknown>,
+) {
   const requestId = randomUUID(),
     start = Date.now();
   let response: Response;
   try {
-    if (req.method === "POST") guard(req);
-    const result = await fn();
+    const result = await fn(req.method === "POST" ? await guard(req) : req);
     response = result instanceof Response ? result : Response.json(result);
   } catch (e) {
     let err: Problem;
