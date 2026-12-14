@@ -63,6 +63,8 @@ TypeScript strict、React Hook Form、Radix Dialog、Tailwind CSS、next-intl �
 
 ## ローカル起動
 
+VS Code と GitHub Codespaces は [Dev Container](.devcontainer/devcontainer.json) で Node、pnpm、Go、sqlc、Docker Compose と依存関係を用意できます。[Windows から編集する手順（中文）](docs/07-operations/demo-zh.md#开发模式)
+
 Node 24、pnpm 10.28.2、Docker Compose v2 を用意し、リポジトリ直下で実行します。
 
 ```sh

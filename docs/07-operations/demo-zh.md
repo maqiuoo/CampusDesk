@@ -29,6 +29,36 @@ bash demo.sh
 
 Codespaces 适合个人边学边演示。环境休眠后链接会暂停，面试前请启动并检查页面。展示时可以共享电脑屏幕，私人链接需要本人登录。网页和 Go 服务、PostgreSQL、对象存储、本地邮件及定时任务都在同一台开发机上运行。AI 草稿默认用 Mock，演示模式关闭离线缓存。
 
+## 开发模式
+
+**Windows**　启动 Docker Desktop，启用 WSL 2 的 Ubuntu 集成。在 VS Code 安装 WSL 和 Dev Containers 扩展。从 Ubuntu 终端在 Linux 主目录中克隆项目并打开：
+
+```bash
+cd ~
+git clone --branch feat/campusdesk https://github.com/maqiuoo/CampusDesk.git
+cd CampusDesk
+code .
+```
+
+在命令面板执行 **Dev Containers: Reopen in Container**。以后从仓库打开即可。**Codespaces** 在新建环境时自动使用同一配置。已有环境先保存改动、导出演示数据，再执行 **Codespaces: Rebuild Container**。容器内部的 Docker 有独立的数据卷，重建或删除环境时请把它们当作临时存储。
+
+等初始化命令结束。容器提供 Node 24.22.2、pnpm 10.28.2、Go 1.26.12、sqlc 1.30.0 和独立的 Docker 引擎，自动安装前后端依赖。终端执行：
+
+```bash
+pnpm run setup
+pnpm dev
+```
+
+打开 Ports 中的 3000。修改 TypeScript 后由 Next.js 自动刷新。修改 Go 后另开终端执行以下命令，更新 SQL 时先运行第一行。
+
+```bash
+(cd backend && sqlc generate)
+go -C backend test -race ./...
+docker compose up -d --build --wait reports
+```
+
+完整数据库测试需要[独立测试库](../../backend/README.md#再現手順)。退出时用 Ctrl+C 停止开发服务器，再执行 `docker compose down`。切换到上面的演示模式前请先停止开发模式，两者使用不同的数据库和同一个网页端口。Codespaces 还需在 GitHub 停止环境。
+
 ## 三分钟双端演示
 
 | 设备与角色 | 操作 | 核对结果 |
