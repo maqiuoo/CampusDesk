@@ -1,4 +1,17 @@
 services:
+  reports:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://campus_app:campus_local@db:5432/campus?sslmode=disable
+      EXPORTS_TOKEN: ${EXPORTS_TOKEN:-}
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 2s
+      retries: 12
   db:
     image: postgres:17-alpine
     environment:

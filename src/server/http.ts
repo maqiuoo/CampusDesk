@@ -36,7 +36,7 @@ async function readRequest(req: Request) {
 }
 export async function respond(
   req: Request,
-  fn: (read: () => Promise<Request>) => Promise<unknown>,
+  fn: (read: () => Promise<Request>, requestId: string) => Promise<unknown>,
 ) {
   const requestId = randomUUID(),
     start = Date.now();
@@ -44,7 +44,7 @@ export async function respond(
   try {
     if (req.method === "POST") guardHeaders(req);
     // Protected routes can reject signed-out requests before consuming the body.
-    const result = await fn(() => readRequest(req));
+    const result = await fn(() => readRequest(req), requestId);
     response = result instanceof Response ? result : Response.json(result);
   } catch (e) {
     let err: Problem;

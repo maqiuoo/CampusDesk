@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BudgetExports } from "./exports";
 import { balance } from "@/server/domain/workflow";
 import {
   Panel,
@@ -92,30 +93,33 @@ function Budget() {
         {!data.budgets.length && empty}
       </div>
       {write && (admin || data.positions.some((p) => p.startsWith("会計"))) && (
-        <Panel
-          title={
-            t("予算費目を追加", "Add category", "添加预算科目") +
-            " · " +
-            org.year
-          }
-        >
-          <form
-            className="stack"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const v = values(e.currentTarget);
-              await run("budgets", { name: v.name!, total: +v.total! });
-            }}
+        <div className="stack">
+          {admin && <BudgetExports key={org.orgId + data.me.id} />}
+          <Panel
+            title={
+              t("予算費目を追加", "Add category", "添加预算科目") +
+              " · " +
+              org.year
+            }
           >
-            <Field name="name" title={t("費目名", "Category", "科目名")} />
-            <Field
-              name="total"
-              type="number"
-              title={t("金額（円）", "Amount (JPY)", "金额（日元）")}
-            />
-            <Save />
-          </form>
-        </Panel>
+            <form
+              className="stack"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const v = values(e.currentTarget);
+                await run("budgets", { name: v.name!, total: +v.total! });
+              }}
+            >
+              <Field name="name" title={t("費目名", "Category", "科目名")} />
+              <Field
+                name="total"
+                type="number"
+                title={t("金額（円）", "Amount (JPY)", "金额（日元）")}
+              />
+              <Save />
+            </form>
+          </Panel>
+        </div>
       )}
     </div>
   );

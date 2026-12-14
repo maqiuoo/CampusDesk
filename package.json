@@ -15,7 +15,7 @@
     "eval": "tsx evals/run.ts",
     "test:e2e": "playwright test",
     "openapi": "tsx scripts/openapi.ts && openapi-typescript docs/04-api/openapi.json -o src/shared/generated.ts",
-    "setup": "node scripts/env.mjs && docker compose up -d --wait && pnpm db:migrate && pnpm seed",
+    "setup": "node scripts/env.mjs && docker compose up -d --wait db storage mail && pnpm db:migrate && pnpm seed && docker compose up -d --build --wait reports",
     "postinstall": "prisma generate",
     "jobs": "tsx scripts/jobs.ts",
     "demo:refresh": "tsx scripts/seed.ts --refresh-demo"

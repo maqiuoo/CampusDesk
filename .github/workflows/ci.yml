@@ -23,6 +23,31 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run setup
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Verify generated PostgreSQL queries
+        working-directory: backend
+        run: |
+          curl -fsSL --retry 3 https://downloads.sqlc.dev/sqlc_1.30.0_linux_amd64.tar.gz -o /tmp/sqlc.tar.gz
+          echo "468aecee071bfe55e97fcbcac52ea0208eeca444f67736f3b8f0f3d6a106132e  /tmp/sqlc.tar.gz" | sha256sum -c
+          tar -xzf /tmp/sqlc.tar.gz -C /tmp sqlc
+          /tmp/sqlc generate
+          git diff --exit-code -- internal/store
+      - name: Migrate isolated Go test database
+        run: |
+          docker compose exec -T db createdb -U postgres reports_test
+          ADMIN_URL=postgresql://postgres:local@127.0.0.1:5432/reports_test pnpm db:migrate
+      - name: Go vet, race detector and PostgreSQL integration tests
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: postgresql://campus_app:campus_local@127.0.0.1:5432/reports_test
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -race -cover -count=1 ./...
+          go build ./...
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test --coverage

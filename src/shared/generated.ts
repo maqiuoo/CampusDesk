@@ -517,10 +517,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/{org}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Better Auth session cookie. Active Owner or Admin. Only the creator can access a report within 24 hours. */
+        get: operations["listBudgetExports"];
+        put?: never;
+        /** @description Better Auth session cookie. Active Owner or Admin. Only the creator can access a report within 24 hours. Same-origin JSON. Up to 20 jobs per member and group in 24 hours. Reuse a UUID for retries of the same year. */
+        post: operations["createBudgetExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/{org}/exports/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Better Auth session cookie. Active Owner or Admin. Only the creator can access a report within 24 hours. */
+        get: operations["downloadBudgetExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/{org}/exports/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Better Auth session cookie. Active Owner or Admin. Only the creator can access a report within 24 hours. */
+        get: operations["watchBudgetExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: never;
+    schemas: {
+        BudgetExport: {
+            year: number;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "ready" | "failed";
+            rows: number;
+        };
+    };
     responses: never;
     parameters: never;
     requestBodies: never;
@@ -1578,6 +1641,160 @@ export interface operations {
                         code?: string;
                         status?: number;
                         requestId?: string;
+                    };
+                };
+            };
+        };
+    };
+    listBudgetExports: {
+        parameters: {
+            query?: {
+                year?: number;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                org: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetExport"][];
+                };
+            };
+            /** @description 400 invalid · 401 login · 403 forbidden · 404 not_found · 409 not_ready / idempotency_conflict · 422 no_budget · 429 daily_limit · 503 unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        code: string;
+                        status: number;
+                        requestId: string;
+                    };
+                };
+            };
+        };
+    };
+    createBudgetExport: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                org: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    year: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetExport"];
+                };
+            };
+            /** @description 400 invalid · 401 login · 403 forbidden · 404 not_found · 409 not_ready / idempotency_conflict · 422 no_budget · 429 daily_limit · 503 unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        code: string;
+                        status: number;
+                        requestId: string;
+                    };
+                };
+            };
+        };
+    };
+    downloadBudgetExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with BOM, amounts in JPY */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description 400 invalid · 401 login · 403 forbidden · 404 not_found · 409 not_ready / idempotency_conflict · 422 no_budget · 429 daily_limit · 503 unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        code: string;
+                        status: number;
+                        requestId: string;
+                    };
+                };
+            };
+        };
+    };
+    watchBudgetExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Each data event contains a BudgetExport JSON snapshot. Reconnect for the latest state. Close on ready or failed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description 400 invalid · 401 login · 403 forbidden · 404 not_found · 409 not_ready / idempotency_conflict · 422 no_budget · 429 daily_limit · 503 unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        code: string;
+                        status: number;
+                        requestId: string;
                     };
                 };
             };

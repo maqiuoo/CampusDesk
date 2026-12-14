@@ -83,6 +83,11 @@ export function useLang() {
         "已经存在。",
       ),
       limited: t("利用上限に達しました。", "Limit reached.", "已达使用上限。"),
+      unavailable: t(
+        "出力サービスに接続できません。",
+        "Export service unavailable.",
+        "报表服务暂时不可用。",
+      ),
       storageQuota: t(
         "添付ファイルは団体ごとに一人100件までです。",
         "Limit of 100 uploads per member in each group.",

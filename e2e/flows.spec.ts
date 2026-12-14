@@ -150,6 +150,41 @@ test("02 submit, approve, order, receive, inspect and close", async () => {
   ).toEqual(["actual", "commit", "release"]);
   expect(data.requests.find((r) => r.id === id)?.status).toBe("closed");
 });
+test("annual budget report via Go, with owner-only history and CSV", async () => {
+  const v = await purchase(7300);
+  const { id } = await send(student, "requests", v);
+  await send(owner, "decisions", { id, action: "approve", step: 0 });
+  const { org } = await state(owner);
+  await send(viewer, "exports", { year: org.year }, 403);
+  const p = await owner.newPage();
+  await p.goto("/" + slug + "/budget");
+  const stream = p.waitForResponse((r) => r.url().endsWith("/events"));
+  const created = p.waitForResponse(
+    (r) => r.url().endsWith("/exports") && r.request().method() === "POST",
+  );
+  await p.getByRole("button", { name: "CSVを作成" }).click();
+  const response = await created;
+  expect(response.status()).toBe(202);
+  const job = await response.json();
+  expect((await stream).headers()["content-type"]).toContain(
+    "text/event-stream",
+  );
+  const download = p.getByRole("link", { name: "CSVを保存" }).first();
+  await expect(download).toBeVisible({ timeout: 15000 });
+  await p.reload();
+  await expect(download).toBeVisible();
+  const file = base + "exports/" + job.id + "/file";
+  await expect(download).toHaveAttribute("href", file);
+  const csv = await owner.request.get(file);
+  expect(csv.status()).toBe(200);
+  expect(await csv.text()).toContain(
+    v.budgetId + ",備品,1000000,7300,0,992700",
+  );
+  expect((await viewer.request.get(file)).status()).toBe(403);
+  await scan(p);
+  await capture(p, "budget-report");
+  await p.close();
+});
 test("03 high-value route, self approval, return and resubmission", async () => {
   const v = await purchase(500000);
   const { id } = await send(student, "requests", v);

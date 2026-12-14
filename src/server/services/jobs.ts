@@ -13,6 +13,9 @@ export async function jobs(now = new Date()) {
   for (const { slug: orgId } of all) {
     await tenant(orgId, async (tx) => {
       await lock(tx, orgId + "jobs");
+      await tx.budgetExport.deleteMany({
+        where: { orgId, createdAt: { lte: new Date(+now - 86400000) } },
+      });
       const org = await tx.organization.findUniqueOrThrow({ where: { orgId } });
       await release(tx, orgId, org.grace, now);
       const members = await tx.member.findMany({

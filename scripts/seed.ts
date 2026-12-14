@@ -36,6 +36,7 @@ async function prepare(tx: Tx, orgId: string) {
   if (!org.demo) throw Error("Demo slug already in use");
   if (!reset || day(org.createdAt) === day()) return false;
   const where = { orgId };
+  await tx.budgetExport.deleteMany({ where });
   await tx.entry.deleteMany({ where });
   await tx.event.deleteMany({ where });
   await tx.application.deleteMany({ where });

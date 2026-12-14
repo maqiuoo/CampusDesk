@@ -151,6 +151,23 @@ model Budget {
   @@unique([orgId, id])
 }
 
+model BudgetExport {
+  id          String   @id @default(dbgenerated("gen_random_uuid()::text"))
+  orgId       String
+  memberId    String
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  availableAt DateTime @default(now()) @db.Timestamptz
+  key         String
+  year        Int
+  status      String   @default("queued")
+  attempts    Int      @default(0)
+  rows        Int      @default(0)
+  csv         Bytes?
+
+  @@unique([orgId, memberId, key])
+  @@index([orgId, memberId, createdAt(sort: Desc)], map: "export_history")
+}
+
 model Entry {
   id        String   @id @default(uuid())
   orgId     String
@@ -160,6 +177,7 @@ model Entry {
   kind      String
   amount    Int
 
+  @@index([orgId, budgetId], map: "entry_budget")
   @@unique([orgId, id])
 }
 
