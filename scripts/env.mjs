@@ -1,22 +1,26 @@
 import { randomBytes } from "node:crypto";
-import {
-  appendFileSync,
-  readFileSync,
-  writeFileSync,
-  existsSync,
-} from "node:fs";
-if (!existsSync(".env"))
-  writeFileSync(
-    ".env",
-    readFileSync(".env.example", "utf8").replace(
-      /^(BETTER_AUTH_SECRET|CRON_SECRET|EXPORTS_TOKEN)=$/gm,
-      (_, key) => key + "=" + randomBytes(32).toString("hex"),
-    ),
-    { mode: 0o600 },
-  );
-else if (!/^EXPORTS_TOKEN=/m.test(readFileSync(".env", "utf8"))) {
-  appendFileSync(
-    ".env",
-    "\nEXPORTS_TOKEN=" + randomBytes(32).toString("hex") + "\n",
-  );
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { parse } from "dotenv";
+
+const existing = existsSync(".env");
+const source = readFileSync(existing ? ".env" : ".env.example", "utf8");
+const values = parse(source);
+let output = source;
+for (const key of ["BETTER_AUTH_SECRET", "CRON_SECRET", "EXPORTS_TOKEN"]) {
+  if (values[key]?.trim()) continue;
+  const entry = key + "=" + randomBytes(32).toString("hex");
+  if (values[key] === undefined) {
+    output += "\n" + entry + "\n";
+  } else {
+    const blank = new RegExp(
+      `^[ \\t]*(?:export[ \\t]+)?${key}[ \\t]*=[ \\t]*(?:"[ \\t]*"|'[ \\t]*')?[ \\t]*(#.*)?$`,
+      "gm",
+    );
+    output = output.replace(
+      blank,
+      (_, comment) => entry + (comment ? " " + comment : ""),
+    );
+  }
 }
+if (!existing || output !== source)
+  writeFileSync(".env", output, { mode: 0o600 });
