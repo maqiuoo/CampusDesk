@@ -61,10 +61,4 @@ export async function replay(scope: string) {
 }
 export async function clearOffline() {
   if ("indexedDB" in window) await (await store()).clear("outbox");
-  if ("caches" in window)
-    await Promise.all(
-      (await caches.keys())
-        .filter((k) => k.startsWith("campus"))
-        .map((k) => caches.delete(k)),
-    );
 }
