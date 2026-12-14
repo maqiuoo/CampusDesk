@@ -84,6 +84,9 @@ export async function reserve(c: Context, v: Input<"reservations">) {
   const r = found(
     await tx.resource.findFirst({ where: { id: v.resourceId, orgId } }),
   );
+  // Concurrent GiST exclusion checks can wait on each other's new tuples.
+  // Serialize inserts per resource and let no_overlap decide the conflict.
+  await lock(tx, "reserve:" + orgId + ":" + r.id);
   const start = new Date(v.start),
     end = new Date(v.end),
     now = new Date();

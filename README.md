@@ -84,7 +84,7 @@ pnpm exec playwright install --with-deps
 pnpm build && pnpm test:e2e
 ```
 
-2026-12-14 のローカル計測でドメイン行カバレッジ 100%、サーバー 78.39%、1 万件の申請一覧 API の p95 は 21.47 ms。Playwright は 3 ブラウザーで計 39 件、Mock の回帰用 32 例が成功しました。モバイルのトップは Lighthouse Performance 88、LCP 3.61 秒で、目標の 2.5 秒を超えています。[測定条件と未検証項目](docs/06-quality/results.md)・[デプロイと復旧](docs/07-operations/runbook.md)
+2026-12-14 のローカル計測でドメイン行カバレッジ 100%、サーバー 78.43%、1 万件の申請一覧 API の p95 は 21.47 ms。Playwright は 3 ブラウザーで計 39 件、Mock の回帰用 32 例が成功しました。モバイルのトップは Lighthouse Performance 88、LCP 3.61 秒で、目標の 2.5 秒を超えています。[測定条件と未検証項目](docs/06-quality/results.md)・[デプロイと復旧](docs/07-operations/runbook.md)
 
 ## 既知の制限・次の検証
 
