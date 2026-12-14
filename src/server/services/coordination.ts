@@ -1,6 +1,7 @@
 import type { Input } from "@/shared/schema";
 import { ensure, found, deadline, monday } from "../domain/rules";
 import { audit, lock, lookup, type Context } from "../repositories/db";
+import { annualRule } from "./groups";
 export async function report(c: Context, v: Input<"reports">) {
   const { tx, orgId, me } = c;
   ensure(monday(new Date(v.week)) === v.week, "invalid", 400);
@@ -77,7 +78,27 @@ export async function due(c: Context, v: Input<"deadlines">) {
 }
 export async function configure(c: Context, v: Input<"settings">) {
   ensure(c.admin && c.org.positions.every((p) => v.positions.includes(p)));
-  await c.tx.organization.update({ where: { orgId: c.orgId }, data: v });
+  await lock(c.tx, c.orgId + "year");
+  const org = await c.tx.organization.update({
+    where: { orgId: c.orgId },
+    data: v,
+  });
+  const rule = annualRule(org);
+  const annual = await c.tx.due.findFirst({
+    where: {
+      orgId: org.orgId,
+      year: org.year,
+      name: rule.name,
+      unit: rule.unit,
+      offset: rule.offset,
+    },
+    orderBy: { createdAt: "asc" },
+  });
+  if (annual && (annual.base !== rule.base || annual.date !== rule.date))
+    await c.tx.due.update({
+      where: { id: annual.id },
+      data: { base: rule.base, date: rule.date },
+    });
   await audit(c, "settings", c.orgId, JSON.stringify(c.org), JSON.stringify(v));
   return { id: c.orgId };
 }

@@ -90,20 +90,21 @@ export async function setup(
   await annualDue(tx, org);
   return { owner, org };
 }
-async function annualDue(tx: Tx, org: Context["org"]) {
+export function annualRule(org: Context["org"]) {
   const { orgId, year, kind, startMonth, closed } = org;
   const base = day(new Date(Date.UTC(year + 1, startMonth - 1, 0)));
-  await tx.due.create({
-    data: {
-      orgId,
-      year,
-      name: kind === "lab" ? "年度末の備品確認" : "三点書類の提出",
-      base,
-      date: deadline(base, 0, "days", closed),
-      unit: "days",
-      offset: 0,
-    },
-  });
+  return {
+    orgId,
+    year,
+    name: kind === "lab" ? "年度末の備品確認" : "三点書類の提出",
+    base,
+    date: deadline(base, 0, "days", closed),
+    unit: "days",
+    offset: 0,
+  };
+}
+async function annualDue(tx: Tx, org: Context["org"]) {
+  await tx.due.create({ data: annualRule(org) });
 }
 export function create(o: z.infer<typeof createOrg>, user: Identity) {
   ensure(!user.email.endsWith("@demo.invalid"));

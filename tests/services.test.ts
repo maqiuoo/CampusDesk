@@ -229,6 +229,12 @@ test("weekly drafts are private, stale versions conflict, and former officers ca
     closed: ["2026-12-11"],
     startMonth: 9,
   });
+  expect((await admin.state()).dues).toContainEqual(
+    expect.objectContaining({
+      id: snapshot.dues[0]!.id,
+      base: snapshot.org.year + 1 + "-08-31",
+    }),
+  );
   const due = await admin.run("deadlines", {
     name: "Deadline",
     base: "2026-12-14",
