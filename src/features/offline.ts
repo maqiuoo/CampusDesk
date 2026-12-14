@@ -19,7 +19,24 @@ function store() {
   });
 }
 export async function enqueue(item: Item) {
-  await (await store()).put("outbox", item);
+  const tx = (await store()).transaction("outbox", "readwrite");
+  if (item.op === "reports" && !item.attempts && !item.error) {
+    const items: Item[] = await tx.store.getAll();
+    for (const previous of items) {
+      if (
+        previous.op === "reports" &&
+        previous.scope === item.scope &&
+        previous.payload.week === item.payload.week &&
+        previous.payload.version === item.payload.version &&
+        !previous.error &&
+        !previous.attempts
+      ) {
+        await tx.store.delete(previous.key);
+      }
+    }
+  }
+  await tx.store.put(item);
+  await tx.done;
 }
 export async function discard(key: string) {
   await (await store()).delete("outbox", key);

@@ -269,6 +269,41 @@ test("08 offline check-in and check-out replay in order", async () => {
     )
     .toBe("completed");
 });
+test("offline weekly draft syncs the most recent edit", async () => {
+  const page = await owner.newPage();
+  await page.goto("/" + slug + "/reports");
+  await page.waitForLoadState("networkidle");
+  try {
+    await owner.setOffline(true);
+    for (const value of ["First", "Latest"]) {
+      await page.locator("textarea[name=body]").fill(value);
+      await page.getByRole("button", { name: "下書き保存" }).click();
+      await expect(page.getByText(/同期待ち/)).toHaveCount(1);
+      await expect
+        .poll(() =>
+          page.evaluate(async () => {
+            const request = indexedDB.open("campus");
+            return new Promise<string>((resolve) => {
+              request.onsuccess = () => {
+                const all = request.result
+                  .transaction("outbox")
+                  .objectStore("outbox")
+                  .getAll();
+                all.onsuccess = () => resolve(all.result[0]?.payload.body);
+              };
+            });
+          }),
+        )
+        .toBe(value);
+    }
+  } finally {
+    await owner.setOffline(false);
+  }
+  await expect
+    .poll(async () => (await state(owner)).reports.find((r) => r.draft)?.body)
+    .toBe("Latest");
+  await page.close();
+});
 test("09 draft, human review, submission and manual fallback", async () => {
   const p = await student.newPage();
   await p.goto("/" + slug + "/requests/new");
