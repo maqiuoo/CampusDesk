@@ -49,7 +49,7 @@ TypeScript strict、React Hook Form、Radix Dialog、Tailwind CSS、next-intl �
 - [団体境界](docs/03-architecture/decisions.md#adr-02)をトランザクションごとの RLS と複合外部キーで守ります。
 - [承認エンジン](docs/articles/approval.md)は申請時点で役職を個人に解決し、申請者を除外します。
 - [二重予約の防止](docs/articles/booking.md)には半開区間と PostgreSQL の排他制約を使います。
-- [オフライン操作](docs/03-architecture/decisions.md#adr-07)を本人のキューに記録し、接続後に順番に再送します。
+- [オフライン操作](docs/articles/offline.md)を本人のキューに記録し、接続後に順番に再送します。
 - [AI 評価](docs/08-ai/eval-report.md)では正解データと棄却例を固定し、変更前後を比較できます。
 
 ## ローカル起動
@@ -75,7 +75,7 @@ pnpm exec playwright install --with-deps
 pnpm build && pnpm test:e2e
 ```
 
-2026-12-14 のローカル計測でドメイン行カバレッジ 100%、サーバー 78.53%、1 万件の申請一覧 API の p95 は 21.47 ms。Playwright は 3 ブラウザーで計 36 件、Mock の回帰用 32 例が成功しました。モバイルのトップは Lighthouse Performance 88、LCP 3.61 秒で、目標の 2.5 秒を超えています。[測定条件と未検証項目](docs/06-quality/results.md)・[デプロイと復旧](docs/07-operations/runbook.md)
+2026-12-14 のローカル計測でドメイン行カバレッジ 100%、サーバー 78.51%、1 万件の申請一覧 API の p95 は 21.47 ms。Playwright は 3 ブラウザーで計 36 件、Mock の回帰用 32 例が成功しました。モバイルのトップは Lighthouse Performance 88、LCP 3.61 秒で、目標の 2.5 秒を超えています。[測定条件と未検証項目](docs/06-quality/results.md)・[デプロイと復旧](docs/07-operations/runbook.md)
 
 ## 既知の制限・次の検証
 
