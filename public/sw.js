@@ -1,9 +1,7 @@
 const key = "campus-shell-1";
 self.addEventListener("install", (event) =>
   event.waitUntil(
-    caches
-      .open(key)
-      .then((cache) => cache.addAll(["/offline.html", "/campus.webp"])),
+    caches.open(key).then((cache) => cache.addAll(["/offline.html"])),
   ),
 );
 self.addEventListener("fetch", (event) => {

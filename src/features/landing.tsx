@@ -143,8 +143,8 @@ export function Landing({ enabled }: { enabled: boolean }) {
         <section className="hero">
           <Image
             alt=""
-            priority
-            unoptimized
+            preload
+            sizes="(max-width: 680px) 100vw, (max-width: 960px) 72vw, 65vw"
             src="/campus.webp"
             width={1536}
             height={1024}
