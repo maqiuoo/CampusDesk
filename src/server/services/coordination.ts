@@ -79,6 +79,7 @@ export async function due(c: Context, v: Input<"deadlines">) {
 export async function configure(c: Context, v: Input<"settings">) {
   ensure(c.admin && c.org.positions.every((p) => v.positions.includes(p)));
   await lock(c.tx, c.orgId + "year");
+  await lock(c.tx, c.orgId + "jobs");
   const org = await c.tx.organization.update({
     where: { orgId: c.orgId },
     data: v,
@@ -94,11 +95,23 @@ export async function configure(c: Context, v: Input<"settings">) {
     },
     orderBy: { createdAt: "asc" },
   });
-  if (annual && (annual.base !== rule.base || annual.date !== rule.date))
+  if (annual && (annual.base !== rule.base || annual.date !== rule.date)) {
     await c.tx.due.update({
       where: { id: annual.id },
       data: { base: rule.base, date: rule.date },
     });
+    if (annual.date !== rule.date) {
+      // Preserve reminder history but free the per-member keys for the new date.
+      await c.tx.notice.updateMany({
+        where: {
+          orgId: c.orgId,
+          link: "deadlines",
+          key: { startsWith: annual.id },
+        },
+        data: { key: null },
+      });
+    }
+  }
   await audit(c, "settings", c.orgId, JSON.stringify(c.org), JSON.stringify(v));
   return { id: c.orgId };
 }

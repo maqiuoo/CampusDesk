@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { test, expect, afterAll } from "vitest";
-import { db, directory } from "../src/server/repositories/db";
+import { db, directory, tenant } from "../src/server/repositories/db";
 import { mutate, workspace } from "../src/server/services/api";
 import { create, accept } from "../src/server/services/groups";
 import { read } from "../src/server/services/read";
@@ -251,11 +251,26 @@ test("weekly drafts are private, stale versions conflict, and former officers ca
   );
   const calendar = (await member.list("calendar")) as Response;
   expect(await calendar.text()).toContain("SUMMARY:Meeting");
+  const orgId = snapshot.org.orgId;
+  const reminder = {
+    orgId,
+    memberId: snapshot.me.id,
+    message: snapshot.dues[0]!.name,
+    link: "deadlines",
+    key: snapshot.dues[0]!.id + snapshot.me.id,
+  };
+  const remind = () =>
+    tenant(orgId, (tx) =>
+      tx.notice.createMany({ data: [reminder], skipDuplicates: true }),
+    );
+  expect((await remind()).count).toBe(1);
   await admin.run("settings", {
     ...snapshot.org,
     closed: ["2026-12-11"],
     startMonth: 9,
   });
+  expect((await remind()).count).toBe(1);
+  expect((await remind()).count).toBe(0);
   expect((await admin.state()).dues).toContainEqual(
     expect.objectContaining({
       id: snapshot.dues[0]!.id,
