@@ -141,14 +141,18 @@ export function Landing({ enabled }: { enabled: boolean }) {
       </header>
       <main>
         <section className="hero">
-          <Image
-            alt=""
-            preload
-            sizes="(max-width: 680px) 100vw, (max-width: 960px) 72vw, 65vw"
-            src="/campus.webp"
-            width={1536}
-            height={1024}
-          />
+          <picture>
+            <source media="(max-width: 700px)" srcSet="/campus-mobile.webp" />
+            <Image
+              alt=""
+              fetchPriority="high"
+              loading="eager"
+              unoptimized
+              src="/campus.webp"
+              width={1536}
+              height={1024}
+            />
+          </picture>
           <div className="wrap">
             <div className="pitch">
               <div className="kicker">

@@ -1,4 +1,14 @@
 @import "tailwindcss";
+/* Noto Sans JP subset for the landing page. Additional glyphs use Fontsource. */
+@font-face {
+  font-family: "Landing JP";
+  src: url("/landing-ja.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+html:lang(ja) .landing {
+  font-family: "DM Sans Variable", "Landing JP", "Noto Sans JP Variable", system-ui, sans-serif;
+}
 :root {
   --ink: #142c50;
   --text: #405573;
@@ -241,7 +251,7 @@ small,
   background: #f2f9ff;
   overflow: hidden;
 }
-.hero > img {
+.hero > picture > img {
   position: absolute;
   right: 0;
   height: 100%;
@@ -605,7 +615,7 @@ input[type="file"]::file-selector-button {
   .top nav {
     display: none;
   }
-  .hero > img {
+  .hero > picture > img {
     width: 72%;
     object-position: 50%;
   }
@@ -674,7 +684,7 @@ input[type="file"]::file-selector-button {
   .tools .icon {
     min-width: 26px;
   }
-  .hero > img {
+  .hero > picture > img {
     height: auto;
     width: 100%;
     bottom: 0;
