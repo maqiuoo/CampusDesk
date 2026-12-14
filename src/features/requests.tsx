@@ -204,7 +204,10 @@ function Create({ old }: { old?: Application }) {
                     ? await fileId(run, val)
                     : (previous?.[f.key] ?? "")
                   : String(val ?? "");
-              if (f.key === "開始" || f.key === "終了")
+              if (
+                form.kind === "correction" &&
+                (f.key === "開始" || f.key === "終了")
+              )
                 dynamic[f.key] = dynamic[f.key]?.slice(0, 16) ?? "";
             }
             if (!save && !dynamicSchema(defs).safeParse(dynamic).success) {
