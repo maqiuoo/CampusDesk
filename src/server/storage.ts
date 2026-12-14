@@ -5,11 +5,12 @@ import {
   HeadObjectCommand,
   CreateBucketCommand,
   HeadBucketCommand,
+  ListObjectsV2Command,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "node:crypto";
 import { ensure } from "./domain/rules";
-import type { Context } from "./repositories/db";
+import { lock, type Context } from "./repositories/db";
 const Bucket = process.env.S3_BUCKET;
 const s3 = new S3Client({
   region: process.env.S3_REGION,
@@ -41,6 +42,19 @@ export async function upload(c: Context, pdf: string) {
       data.subarray(-1024).includes("%%EOF"),
     "invalid",
     400,
+  );
+  await lock(c.tx, "uploads:" + c.me.id);
+  const files = await s3.send(
+    new ListObjectsV2Command({
+      Bucket,
+      Prefix: c.orgId + "/" + c.me.id + "/",
+      MaxKeys: 100,
+    }),
+  );
+  ensure(
+    !files.IsTruncated && (files.Contents?.length ?? 0) < 100,
+    "storageQuota",
+    409,
   );
   const id = randomUUID();
   const url = await getSignedUrl(

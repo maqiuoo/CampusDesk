@@ -83,6 +83,11 @@ export function useLang() {
         "已经存在。",
       ),
       limited: t("利用上限に達しました。", "Limit reached.", "已达使用上限。"),
+      storageQuota: t(
+        "添付ファイルは団体ごとに一人100件までです。",
+        "Limit of 100 uploads per member in each group.",
+        "每人在每个团体最多上传 100 份附件。",
+      ),
       noApprover: t(
         "他のメンバーに承認の役職を割り当ててください。",
         "Assign another member to approve this step.",
