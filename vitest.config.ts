@@ -5,8 +5,8 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     coverage: {
-      include: ["src/server/domain/*.ts"],
-      thresholds: { lines: 90 },
+      include: ["src/server/**/*.ts"],
+      thresholds: { lines: 70, "src/server/domain/*.ts": { lines: 90 } },
     },
     testTimeout: 20000,
   },
