@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -51,7 +52,7 @@ func serve() error {
 	}
 	svc := budget.New(pool)
 	server := &http.Server{
-		Addr: ":" + port, Handler: httpapi.New(svc, token, pool.Ping),
+		Addr: net.JoinHostPort(os.Getenv("REPORTS_HOST"), port), Handler: httpapi.New(svc, token, pool.Ping),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 	}
 	done := make(chan struct{})

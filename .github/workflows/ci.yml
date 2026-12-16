@@ -9,6 +9,47 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  cloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: local
+        ports:
+          - 3000:3000
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Build the single-instance deployment
+        run: docker build -f Dockerfile.render -t campus-cloud .
+      - name: Exercise migrations, PDF storage, transfer and restart with a non-superuser owner
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          ADMIN_URL: postgresql://demo_owner:local@127.0.0.1:5432/campus
+        run: |
+          docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE demo_owner LOGIN CREATEROLE PASSWORD 'local'" \
+            -c "CREATE DATABASE campus OWNER demo_owner"
+          export APP_DB_PASSWORD=$(openssl rand -hex 32)
+          export BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+          docker run -d --network "container:$PG_CONTAINER" --memory 512m --memory-swap 512m --name cloud \
+            -e RENDER_EXTERNAL_URL=http://localhost:3000 -e PORT=3000 \
+            -e ADMIN_URL -e APP_DB_PASSWORD -e BETTER_AUTH_SECRET campus-cloud
+          ready() {
+            curl --fail --retry 90 --retry-all-errors --retry-delay 2 http://localhost:3000/api/health
+          }
+          ready
+          node scripts/check-demo.mjs --cloud
+          docker restart cloud
+          ready
+          node scripts/check-demo.mjs --cloud --after-restart
+      - if: failure()
+        run: docker logs cloud
   demo:
     runs-on: ubuntu-latest
     timeout-minutes: 20

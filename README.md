@@ -8,7 +8,7 @@
 
 ## 3 分で試す
 
-Windows では Docker Desktop を起動して、展開したフォルダーの `demo.cmd` をダブルクリックします。iPhone と一緒に実演するには、[GitHub Codespaces](https://codespaces.new/maqiuoo/CampusDesk/tree/feat/campusdesk) のターミナルで `bash demo.sh` を実行します。3000 番を Private のまま転送し、同じ GitHub アカウントで QR コードの URL を開きます。利用後は Codespace も停止します。[中文演示手册与免费额度](docs/07-operations/demo-zh.md)
+Windows と iPhone のブラウザーで同じ HTTPS URL を開き、スマートフォンで申請、PC で承認できます。初回は Neon Free で空の PostgreSQL 17 を用意し、Render Free にデプロイします。15 分間アクセスがないと休止するため、面接の数分前に開いてください。[無料サーバーの設定と操作手順（中文）](docs/07-operations/demo-zh.md) · [Render にデプロイ](https://render.com/deploy?repo=https://github.com/maqiuoo/CampusDesk/tree/feat/campusdesk)
 
 「デモを試す」から桜坂情報研究室を開きます。左下の Demo で役割を選び、左上で写真サークルに切り替えられます。言語は右上の地球アイコンから日本語・英語・簡体字中国語を選びます。
 
@@ -42,7 +42,8 @@ flowchart LR
   Next --> Service["Zod / Application services"]
   Service --> Rules["Domain rules"]
   Service -->|Prisma 6| DB["PostgreSQL 17"]
-  Service --> S3["Private S3"]
+  Service --> S3["Private S3 (Compose)"]
+  Service -->|PDF / Render| DB
   Next -->|予算振替 / 年度別 CSV / SSE| Go["Go 1.26 / Chi"]
   Go -->|pgx / sqlc| DB
   Go --> Worker["Go workers × 2"]

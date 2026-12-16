@@ -2,9 +2,15 @@
 
 運用担当者向け · 2026-12-14
 
-個人の学習と面接には [Windows と GitHub Codespaces でのデモ手順](demo-zh.md) を使います。Windows は Docker Desktop の個人利用、Codespaces は個人アカウントの無料枠を利用します。以下のクラウド構成は費用が発生する場合があります。
+## 個人デモ用の Render Free と Neon Free
 
-## 検証環境から配備する
+1. [配備手順（中文）](demo-zh.md) に沿って、Singapore に専用の Neon PostgreSQL 17 を作り、[Blueprint](../../render.yaml) の `ADMIN_URL` に owner の直接接続 URL を指定します。サービスは Free の Web Service 1 台です。既存 DB に再接続する場合は元の `APP_DB_PASSWORD` と `BETTER_AUTH_SECRET` を引き継ぎます。
+2. [起動処理](../../scripts/render.mjs) が SQL で `campus_app` を作り、Prisma のマイグレーションを適用します。デモ団体の初期化は不足時にだけ実行します。Web と Go は一般ロールで接続し、PDF は RLS の対象となる Attachment に格納します。容量は団体ごとに合計 32 MiB です。
+3. Render が TLS を終端し、Next.js が公開 URL を認証の起点にします。Go は同一コンテナ内のループバックアドレスで待ち受けます。内部トークンは起動ごとに生成します。どちらかが終了した場合は両方を停止し、コンテナ単位で復旧します。
+4. 稼働中は約 1 分ごとに内部から定期処理を起動します。15 分間の無通信で休止し、訪問時に再開します。通知はアプリ内に表示します。休止中の予約解放や通知には遅れが生じます。日次のデータ初期化は行わず、再配備後も編集内容を保持します。
+5. 公開 URL の `/api/health`、デモログイン、PDF の取得、予算振替、年度 CSV と Viewer の権限を確認します。更新は CI の成功を確認して Render から手動で配備します。
+
+## S3 と SMTP を使う分散構成（有料サービスを含む）
 
 1. 環境ごとに PostgreSQL 17、非公開の S3 バケット、SMTP を用意します。初回移行では btree_gist、pg_trgm と campus_app ロールを作成する権限が必要です。実行用には NOBYPASSRLS の campus_app を使い、パスワードを環境ごとに設定します。
 2. [変数一覧](../../.env.example)に沿って実行環境に DATABASE_URL、HTTPS の BETTER_AUTH_URL、独立したランダムな BETTER_AUTH_SECRET と CRON_SECRET、S3 および SMTP の設定を登録します。S3 には指定バケットの一覧、読み書き権限が必要です。PDF は 3 MiB までで、未使用分を含め団体の会員ごとに 100 件までです。退会・デモ更新後のファイル削除は運用者が参照関係を確認して行います。
@@ -13,9 +19,9 @@
 5. 環境変数を注入して `pnpm build` 後に `pnpm start` を実行します。コンテナでは `docker build -t campusdesk:staging .` で作成したイメージを 3000 番で起動します。TLS 終端側で転送先のホストを固定します。GET /api/health が 200 で DB に接続できることを確認し、デモで申請、承認、予約を試してから切り替えます。
 6. 定期処理はソースと依存関係のあるワーカーで `pnpm jobs` を常駐させるか、スケジューラから毎分 GET /api/cron を Bearer 認証で呼びます。期限通知、未提出、空予約解放とメール配送を処理します。SMTP エラー時は notice_delivery_failed の ID を調べます。未送信分は次回再試行されます。
 
-PR の検証は GitHub Actions が担います。常設 URL、クラウドの定期処理、監視と本番への自動切り替えは未構成です。AWS に移す場合はコンテナを ECS、DB を RDS、定期処理を EventBridge から呼び出す構成を想定しています。
+PR の検証は GitHub Actions が担います。AWS に移す場合はコンテナを ECS、DB を RDS、定期処理を EventBridge から呼び出す構成を想定しています。
 
-## Render と Neon を使う場合の配備案
+### Go を別の Private Service に分ける場合
 
 ローカルの Compose で検証した構成を、Render の Web Service と同じリージョンの Private Service に分けます。クラウド上での実行は未検証です。
 

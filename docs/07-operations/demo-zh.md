@@ -1,8 +1,30 @@
 # CampusDesk 演示手册：Windows 和 iPhone
 
-准备面试时，先走一遍 **Windows 本地演示**。想用手机提交申请、电脑审批，就让两台设备都打开 **同一个 Codespaces 地址**。两套环境各有自己的数据库，首次启动都会创建示例团体。用虚构数据练习即可。
+Windows 浏览器和 iPhone Safari 打开 Render 分配的**同一个 HTTPS 地址**。电脑关闭后手机仍可访问。两端点「デモを試す」，右上角切换中文，左下角切换角色。手机选 member，电脑选 owner，按[三分钟双端演示](#三分钟双端演示)操作。链接公开，访客共用演示账号和数据，请只填写虚构资料、上传示例 PDF。
 
-## 方式一：Windows 电脑单机演示
+## 免费服务器部署
+
+第一次部署需要 Neon 和 Render 的免费个人账户。之后访客直接打开网站即可。
+
+1. 在 [Neon 控制台](https://console.neon.tech/) 的 Free 计划下新建专用项目，选择 PostgreSQL 17，区域 AWS Singapore。点 **Connect**，选择默认数据库和 owner，关闭 **Connection pooling**，复制以 `postgresql://` 开头的直连地址。主机名中应没有 `-pooler`。[连接说明](https://neon.com/docs/connect/connect-from-any-app)
+2. 打开[部署到 Render](https://render.com/deploy?repo=https://github.com/maqiuoo/CampusDesk/tree/feat/campusdesk)，登录个人 Hobby 工作区。核对来源为 `maqiuoo/CampusDesk` 的 `feat/campusdesk` 分支。若分支识别失败，在 Dashboard 选择 **New → Blueprint**，连接该仓库，手动选择完整分支名和根目录的 `render.yaml`。[Blueprint 操作](https://render.com/docs/infrastructure-as-code)
+3. 预览应只有 **一个 Free Web Service**，区域 Singapore。只把上一步的直连地址填入 Render 的 `ADMIN_URL` 保密字段。Render 自动生成数据库应用密码和登录签名密钥。确认费用为零后创建服务。若页面要求升级或付费，停在该步骤，检查所选方案。
+4. 首次构建和导入需要几分钟。状态变为 **Live** 后，复制 Web Service 顶部的 `https://…onrender.com`。在地址末尾加 `/api/health` 应返回 `{"ok":true}`。打开首页完成演示登录、审批和 CSV 下载，确认两个后端都能工作。把首页地址加入两台设备的书签。
+
+### 免费额度和运行方式
+
+- Render Free 提供 0.1 CPU、512 MB 内存，每个工作区每月共享 750 实例小时。连续 15 分钟无入站流量后休眠，再次访问通常约 1 分钟唤醒。面试前提前几分钟打开。流量和构建分钟数另计，未添加付款方式时超额会暂停服务或构建，已绑卡的工作区需检查支出上限。[免费规则](https://render.com/docs/free) · [实例规格](https://render.com/docs/blueprint-spec)
+- Neon Free 定价页列出每项目每月 100 CU 小时和 1 GB 存储，以控制台为准。服务运行时 Go 会轮询队列，数据库持续消耗计算额度。休眠时导出、提醒和预约释放暂停，唤醒后恢复检查。通知在站内查看，AI 草稿使用 Mock。[Neon 定价](https://neon.com/pricing)
+- Next.js 使用 Render 提供的公开域名设置登录来源与安全 Cookie。Go 仅监听容器内的回环地址。启动脚本用 owner 创建普通登录角色并执行迁移，Web 和 Go 用受行级安全策略约束的 `campus_app` 连接。PDF 与业务数据一起写入 Neon，每份最多 3 MiB，每人每团体 100 份，每团体合计 32 MiB。服务重启后继续使用原有数据。报表文件保留约 24 小时，过期可重新生成。
+- 更新时在 Render 选择 **Manual Deploy → Deploy latest commit**。模板关闭代码推送自动部署，部署前核对分支和 CI 结果。合并后若改用 main，请同步修改 Blueprint 和服务跟踪的分支。保留现有服务的 `APP_DB_PASSWORD` 和 `BETTER_AUTH_SECRET`，重建服务连接旧库时需复用这两个值。删除演示前先导出所需数据，Web 服务和 Neon 项目分别管理。
+
+### 云端排查
+
+- **部署失败**　看 Render 的 Events 和 Logs。检查直连地址是否完整，数据库是否为专用新库，是否使用了 owner。若已创建实例，修改 Environment 后重新部署同一个服务。
+- **两端数据不同**　确认网址和左上角团体一致，提交后在另一台设备刷新。上次演示修改过预算时，按当前余额计算变化量。
+- **首页正常但报表失败**　查看 Render 日志中 Go 的启动状态，检查 Neon 用量、连接与角色权限。休眠唤醒后先刷新报表历史，再决定是否重试。
+
+## 可选开发环境一：Windows 本地调试
 
 1. 在 Windows 10/11 上按官方要求启用 WSL 2 和虚拟化，安装并打开最新版 Docker Desktop，使用 Linux 容器。等界面显示引擎正在运行。个人学习可免费使用。[安装与系统要求](https://docs.docker.com/desktop/setup/install/windows-install/) · [许可](https://docs.docker.com/subscription/desktop-license/)
 2. 下载包含完整项目的 [ZIP](https://github.com/maqiuoo/CampusDesk/archive/refs/heads/feat/campusdesk.zip)，选择「全部解压」，进入能看到 `demo.cmd` 的文件夹。也可以使用随会话交付的源码包。
@@ -10,9 +32,9 @@
 4. 点「デモを試す」。右上角地球图标切换中文，左下角 Demo 切换身份。按下方步骤在一个浏览器中交替扮演成员和管理员。
 5. 结束时在这个文件夹的地址栏输入 `cmd` 并回车，在弹出的窗口执行 `demo.cmd stop`。下次再双击启动，演示数据和账号仍保存在本机 Docker 卷中。
 
-本机只把网页绑定到本机回环地址的 3000 端口。需要跨设备时使用方式二。
+本机调试只把网页绑定到本机回环地址的 3000 端口。各开发环境与公开服务的数据独立。
 
-## 方式二：Windows 浏览器和 iPhone 共用免费云端开发环境
+## 可选开发环境二：Codespaces 私人预览
 
 **先看额度。** GitHub Free 个人账号每月含 120 核时和 15 GB·月存储。双核用一小时扣两核时，若当月没有其他使用，计算额度约够 60 小时。存储单独计算，停止后仍会累计。未绑定有效付款方式时，额度耗尽会阻止继续使用。已绑定付款方式时，先在个人 Settings → Billing and licensing → Budgets and alerts 中检查 Codespaces 的零支出预算和达到上限时停止使用的选项。无法确认超额会被阻止时，请用本地方式。[计费规则](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces) · [预算设置](https://docs.github.com/en/billing/how-tos/set-up-budgets)
 
@@ -84,7 +106,7 @@ docker compose up -d --build --wait reports
 
 遇到网络中断，先核对最近记录。保持原表单和内容重试时会复用同一幂等键。刷新或切换身份会重新创建表单。切换到 viewer 可以验证角色边界，调拨表单和历史只对管理员显示。
 
-## 现场排查
+## 开发环境排查
 
 - **双击后提示 Docker 无法连接**　先启动 Docker Desktop；电脑不支持虚拟化时，用方式二。
 - **端口占用或不识别 !reset**　先关闭其他占用 3000 端口的开发服务器。遇到 Compose 语法报错时，更新 Docker Desktop 或在最新的 GitHub 默认开发容器中启动。

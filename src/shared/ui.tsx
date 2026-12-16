@@ -88,6 +88,11 @@ export function useLang() {
         "Export service unavailable.",
         "报表服务暂时不可用。",
       ),
+      groupStorageQuota: t(
+        "この団体の添付ファイルは合計32 MiBまでです。",
+        "This group's attachments are limited to 32 MiB in total.",
+        "每个团体的附件总量上限为 32 MiB。",
+      ),
       storageQuota: t(
         "添付ファイルは団体ごとに一人100件までです。",
         "Limit of 100 uploads per member in each group.",

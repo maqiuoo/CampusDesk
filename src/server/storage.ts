@@ -9,8 +9,9 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "node:crypto";
-import { ensure } from "./domain/rules";
+import { ensure, found } from "./domain/rules";
 import { lock, type Context } from "./repositories/db";
+const databaseStorage = process.env.PDF_STORAGE === "postgres";
 const Bucket = process.env.S3_BUCKET;
 const s3 = new S3Client({
   region: process.env.S3_REGION,
@@ -25,6 +26,7 @@ const s3 = new S3Client({
     : undefined,
 });
 export async function initBucket() {
+  if (databaseStorage) return;
   try {
     await s3.send(new HeadBucketCommand({ Bucket }));
   } catch {
@@ -43,6 +45,25 @@ export async function upload(c: Context, pdf: string, remaining = 1) {
     "invalid",
     400,
   );
+  if (databaseStorage) {
+    // Keep the demo's shared database small even across concurrent uploads.
+    await lock(c.tx, "attachments:" + c.orgId);
+    const [usage] = await c.tx.$queryRaw<{ files: number; bytes: bigint }[]>`
+      SELECT (count(*) FILTER (WHERE "memberId" = ${c.me.id}))::int AS files,
+             coalesce(sum(octet_length(data)), 0) AS bytes
+      FROM "Attachment" WHERE "orgId" = ${c.orgId}`;
+    ensure(usage, "storage", 503);
+    ensure(usage.files + remaining <= 100, "storageQuota", 409);
+    ensure(
+      Number(usage.bytes) + data.length <= 32 * 1024 * 1024,
+      "groupStorageQuota",
+      409,
+    );
+    return c.tx.attachment.create({
+      data: { orgId: c.orgId, memberId: c.me.id, data },
+      select: { id: true },
+    });
+  }
   await lock(c.tx, "uploads:" + c.me.id);
   const files = await s3.send(
     new ListObjectsV2Command({
@@ -74,6 +95,15 @@ export async function upload(c: Context, pdf: string, remaining = 1) {
   return { id };
 }
 export async function checkFile(c: Context, id: string) {
+  if (databaseStorage) {
+    found(
+      await c.tx.attachment.findFirst({
+        where: { id, orgId: c.orgId, memberId: c.me.id },
+        select: { id: true },
+      }),
+    );
+    return;
+  }
   try {
     await s3.send(new HeadObjectCommand(key(c.orgId, c.me.id, id)));
   } catch {
@@ -81,6 +111,19 @@ export async function checkFile(c: Context, id: string) {
   }
 }
 export async function download(c: Context, memberId: string, id: string) {
+  const headers = {
+    "Content-Type": "application/pdf",
+    "Content-Disposition": 'attachment; filename="document.pdf"',
+  };
+  if (databaseStorage) {
+    const file = found(
+      await c.tx.attachment.findFirst({
+        where: { id, orgId: c.orgId, memberId },
+        select: { data: true },
+      }),
+    );
+    return new Response(new Uint8Array(file.data), { headers });
+  }
   const url = await getSignedUrl(
     s3,
     new GetObjectCommand(key(c.orgId, memberId, id)),
@@ -88,10 +131,5 @@ export async function download(c: Context, memberId: string, id: string) {
   );
   const result = await fetch(url);
   ensure(result.ok, "missing", 404);
-  return new Response(result.body, {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": 'attachment; filename="document.pdf"',
-    },
-  });
+  return new Response(result.body, { headers });
 }

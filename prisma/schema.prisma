@@ -7,6 +7,15 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Attachment {
+  id       String @id @default(uuid())
+  orgId    String
+  memberId String
+  data     Bytes
+
+  @@index([orgId, memberId], map: "attachment_owner")
+}
+
 model User {
   id            String    @id
   name          String
