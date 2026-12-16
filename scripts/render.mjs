@@ -82,11 +82,17 @@ async function main() {
     throw Error("Use a direct owner connection");
   // The Neon connection dialog also includes libpq-specific parameters.
   db.search = "";
-  if (db.hostname !== "127.0.0.1") db.searchParams.set("sslmode", "require");
+  const remote = db.hostname !== "127.0.0.1";
+  if (remote) {
+    db.searchParams.set("sslmode", "require");
+    db.searchParams.set("sslaccept", "strict");
+  }
   const groups = await initialize(db);
   db.username = "campus_app";
   db.password = encodeURIComponent(env.APP_DB_PASSWORD);
-  const goURL = db.href;
+  // pgx uses libpq's verify-full mode for certificate and hostname validation.
+  const goURL = new URL(db);
+  if (remote) goURL.search = "sslmode=verify-full";
   db.searchParams.set("connection_limit", "5");
   const token = secret();
   const web = {
@@ -114,7 +120,7 @@ async function main() {
   process.on("SIGTERM", () => shutdown(0));
   process.on("SIGINT", () => shutdown(0));
   start("/usr/local/bin/reports", [], {
-    DATABASE_URL: goURL,
+    DATABASE_URL: goURL.href,
     EXPORTS_TOKEN: token,
     REPORTS_HOST: "127.0.0.1",
     PORT: "8080",
