@@ -2090,6 +2090,11 @@
                     "minimum": 1,
                     "maximum": 21
                   },
+                  "remainingBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 66060288
+                  },
                   "pdf": {
                     "type": "string",
                     "maxLength": 4200000,

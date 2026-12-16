@@ -140,14 +140,14 @@ export function Assistant({
     </details>
   );
 }
-async function fileId(run: Run, file: File, remaining: number) {
+async function fileId(run: Run, file: File, remaining: number, remainingBytes: number) {
   const pdf = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(",")[1]!);
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
-  const result = await run("files", { pdf, remaining });
+  const result = await run("files", { pdf, remaining, remainingBytes });
   return result?.id;
 }
 function Create({ old }: { old?: Application }) {
@@ -203,12 +203,15 @@ function Create({ old }: { old?: Application }) {
             }
             // Check capacity for all pending PDFs before storing the first one.
             let remaining = uploads.length;
+            let remainingBytes = uploads.reduce((sum, file) => sum + file.size, 0);
             const dynamic: Record<string, string> = {};
             for (const [i, f] of defs.entries()) {
               const val = fd.get("v" + i);
               if (val instanceof File && val.size) {
-                const id = await fileId(run, val, remaining--);
+                const id = await fileId(run, val, remaining, remainingBytes);
                 if (!id) return;
+                remaining--;
+                remainingBytes -= val.size;
                 dynamic[f.key] = id;
               } else {
                 dynamic[f.key] = val instanceof File
@@ -228,7 +231,7 @@ function Create({ old }: { old?: Application }) {
             const attachment = fd.get("file") as File | null;
             let file = old?.file ?? undefined;
             if (attachment?.size) {
-              file = await fileId(run, attachment, remaining);
+              file = await fileId(run, attachment, remaining, remainingBytes);
               if (!file) return;
             }
             const r = await run("requests", {

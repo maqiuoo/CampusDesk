@@ -41,7 +41,15 @@ if (cloud) {
   if (!restart) {
     const member = await login("member");
     const pdf = Buffer.from(sample).toString("base64");
-    const { id: file } = await (await member("files", { pdf })).json();
+    const batch = { pdf, remaining: 12, remainingBytes: 32 * 1024 * 1024 };
+    const rejected = await member(
+      "files",
+      { ...batch, remainingBytes: batch.remainingBytes + 1 },
+      409,
+    );
+    assert.equal((await rejected.json()).code, "groupStorageQuota");
+    // The rejected batch must leave the full 32 MiB available.
+    const { id: file } = await (await member("files", batch)).json();
     const fromId = budgets.find((item) => item.name === "備品・消耗品費").id;
     const toId = budgets.find((item) => item.name === "旅費").id;
     const purchase = {

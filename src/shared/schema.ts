@@ -181,6 +181,7 @@ export const operations = {
   }),
   files: z.object({
     remaining: z.int().min(1).max(21).optional(),
+    remainingBytes: z.int().min(1).max(21 * 3145728).optional(),
     pdf: z
       .string()
       .max(4200000)

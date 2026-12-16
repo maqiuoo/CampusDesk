@@ -36,7 +36,12 @@ export async function initBucket() {
 function key(orgId: string, memberId: string, id: string) {
   return { Bucket, Key: [orgId, memberId, id + ".pdf"].join("/") };
 }
-export async function upload(c: Context, pdf: string, remaining = 1) {
+export async function upload(
+  c: Context,
+  pdf: string,
+  remaining = 1,
+  remainingBytes = 0,
+) {
   const data = Buffer.from(pdf, "base64");
   ensure(
     data.length <= 3145728 &&
@@ -55,7 +60,8 @@ export async function upload(c: Context, pdf: string, remaining = 1) {
     ensure(usage, "storage", 503);
     ensure(usage.files + remaining <= 100, "storageQuota", 409);
     ensure(
-      Number(usage.bytes) + data.length <= 32 * 1024 * 1024,
+      Number(usage.bytes) + Math.max(data.length, remainingBytes) <=
+        32 * 1024 * 1024,
       "groupStorageQuota",
       409,
     );

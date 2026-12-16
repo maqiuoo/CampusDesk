@@ -1585,6 +1585,7 @@ export interface operations {
             content: {
                 "application/json": {
                     remaining?: number;
+                    remainingBytes?: number;
                     pdf: string;
                 };
             };
