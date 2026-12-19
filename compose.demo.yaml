@@ -1,0 +1,96 @@
+name: campusdesk-demo
+
+x-app: &app
+  DATABASE_URL: postgresql://campus_app:campus_local@db:5432/campus
+  BETTER_AUTH_URL: ${CAMPUSDESK_ORIGIN:-http://localhost:3000}
+  DEMO: "true"
+  S3_ENDPOINT: http://storage:9000
+  S3_REGION: us-east-1
+  S3_BUCKET: campus
+  S3_KEY: local
+  S3_SECRET: local-storage
+  SMTP_URL: smtp://mail:1025
+  MAIL_FROM: desk@campus.example
+  EXPORTS_URL: http://reports:8080
+
+services:
+  db:
+    extends: { file: compose.yaml, service: db }
+    ports: !reset []
+  storage:
+    extends: { file: compose.yaml, service: storage }
+    ports: !reset []
+  mail:
+    extends: { file: compose.yaml, service: mail }
+    ports: !reset []
+
+  init:
+    build: { context: ., target: tools }
+    user: node
+    environment:
+      <<: *app
+      ADMIN_URL: postgresql://postgres:local@db:5432/campus
+    volumes: ["keys:/demo"]
+    depends_on:
+      db: { condition: service_healthy }
+      storage: { condition: service_healthy }
+    command:
+      - sh
+      - -ec
+      - |
+        node scripts/demo-init.mjs
+        pnpm db:migrate
+        node --env-file=/demo/web.env --import tsx scripts/seed.ts
+
+  reports:
+    extends: { file: compose.yaml, service: reports }
+    ports: !reset []
+    environment:
+      EXPORTS_TOKEN: ""
+    depends_on:
+      init: { condition: service_completed_successfully }
+    volumes: ["keys:/demo:ro"]
+    entrypoint:
+      [
+        "sh",
+        "-ec",
+        "export EXPORTS_TOKEN=$$(cat /demo/exports) && exec reports",
+      ]
+
+  jobs:
+    build: { context: ., target: tools }
+    user: node
+    environment: *app
+    depends_on:
+      init: { condition: service_completed_successfully }
+      mail: { condition: service_started }
+    volumes: ["keys:/demo:ro"]
+    command:
+      ["node", "--env-file=/demo/web.env", "--import", "tsx", "scripts/jobs.ts"]
+
+  web:
+    build:
+      context: .
+      args: { NEXT_PUBLIC_PWA: "0" }
+    environment: *app
+    depends_on:
+      reports: { condition: service_healthy }
+      jobs: { condition: service_started }
+    volumes: ["keys:/demo:ro"]
+    ports: ["127.0.0.1:${CAMPUSDESK_PORT:-3000}:3000"]
+    command: ["node", "--env-file=/demo/web.env", "server.js"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1))",
+        ]
+      interval: 5s
+      retries: 12
+
+volumes:
+  db:
+  buckets:
+  keys:

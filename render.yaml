@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: campusdesk
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: feat/campusdesk
+    dockerfilePath: ./Dockerfile.render
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: ADMIN_URL
+        sync: false
+      - key: APP_DB_PASSWORD
+        generateValue: true
+      - key: BETTER_AUTH_SECRET
+        generateValue: true

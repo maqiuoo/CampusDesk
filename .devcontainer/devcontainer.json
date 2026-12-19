@@ -1,0 +1,19 @@
+{
+  "name": "CampusDesk",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "node",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {}
+  },
+  "postCreateCommand": "pnpm install --frozen-lockfile && go -C backend mod download",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "CampusDesk", "onAutoForward": "notify" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "customizations": {
+    "vscode": {
+      "extensions": ["golang.go", "dbaeumer.vscode-eslint", "Prisma.prisma"]
+    }
+  }
+}

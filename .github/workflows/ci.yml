@@ -1,0 +1,143 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  cloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: local
+        ports:
+          - 3000:3000
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Build the single-instance deployment
+        run: docker build -f Dockerfile.render -t campus-cloud .
+      - name: Exercise migrations, PDF storage, transfer and restart with a non-superuser owner
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          ADMIN_URL: postgresql://demo_owner:local@127.0.0.1:5432/campus
+        run: |
+          docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE demo_owner LOGIN CREATEROLE PASSWORD 'local'" \
+            -c "CREATE DATABASE campus OWNER demo_owner"
+          export APP_DB_PASSWORD=$(openssl rand -hex 32)
+          export BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+          docker run -d --network "container:$PG_CONTAINER" --memory 512m --memory-swap 512m --name cloud \
+            -e RENDER_EXTERNAL_URL=http://localhost:3000 -e PORT=3000 \
+            -e ADMIN_URL -e APP_DB_PASSWORD -e BETTER_AUTH_SECRET campus-cloud
+          ready() {
+            curl --fail --retry 90 --retry-all-errors --retry-delay 2 http://localhost:3000/api/health
+          }
+          ready
+          node scripts/check-demo.mjs --cloud
+          docker restart cloud
+          ready
+          node scripts/check-demo.mjs --cloud --after-restart
+      - if: failure()
+        run: docker logs cloud
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Start the standalone demo from empty volumes
+        run: bash demo.sh
+      - name: Check seeded accounts and CSV via the published web port
+        run: node scripts/check-demo.mjs
+      - name: Restart with the same data and check export history
+        run: |
+          bash demo.sh stop
+          bash demo.sh
+          node scripts/check-demo.mjs --after-restart
+      - if: always()
+        run: bash demo.sh stop
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run setup
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Verify generated PostgreSQL queries
+        working-directory: backend
+        run: |
+          curl -fsSL --retry 3 https://downloads.sqlc.dev/sqlc_1.30.0_linux_amd64.tar.gz -o /tmp/sqlc.tar.gz
+          echo "468aecee071bfe55e97fcbcac52ea0208eeca444f67736f3b8f0f3d6a106132e  /tmp/sqlc.tar.gz" | sha256sum -c
+          tar -xzf /tmp/sqlc.tar.gz -C /tmp sqlc
+          /tmp/sqlc generate
+          git diff --exit-code -- internal/store
+      - name: Migrate isolated Go test database
+        run: |
+          docker compose exec -T db createdb -U postgres reports_test
+          ADMIN_URL=postgresql://postgres:local@127.0.0.1:5432/reports_test pnpm db:migrate
+      - name: Go vet, race detector and PostgreSQL integration tests
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: postgresql://campus_app:campus_local@127.0.0.1:5432/reports_test
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -race -cover -count=1 ./...
+          go build ./...
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test --coverage
+      - run: pnpm openapi && git diff --exit-code
+      - run: pnpm build
+      - name: Playwright and axe
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            pnpm exec playwright install --with-deps chromium
+            pnpm test:e2e --project=chromium
+          else
+            pnpm exec playwright install --with-deps
+            pnpm test:e2e
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results
+          retention-days: 3
+      - name: Measure mobile landing page with Lighthouse
+        run: |
+          pnpm start &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:3000/api/health
+          pnpm dlx lighthouse@12.8.2 http://localhost:3000 --only-categories=performance,accessibility --output=json --output-path=./lighthouse.json --quiet --chrome-flags='--headless'
+          node -e "const r = require('./lighthouse.json'); console.log('Mobile performance', r.categories.performance.score, 'LCP', r.audits['largest-contentful-paint'].displayValue, 'CLS', r.audits['cumulative-layout-shift'].displayValue)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-mobile
+          path: lighthouse.json
+          retention-days: 7

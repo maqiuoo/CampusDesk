@@ -1,0 +1,40 @@
+services:
+  reports:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://campus_app:campus_local@db:5432/campus?sslmode=disable
+      EXPORTS_TOKEN: ${EXPORTS_TOKEN:-}
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 2s
+      retries: 12
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: local
+      POSTGRES_DB: campus
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 15
+  storage:
+    image: chrislusf/seaweedfs:3.97
+    command: "server -dir=/data -s3 -s3.port=9000 -ip=storage -ip.bind=0.0.0.0"
+    ports: ["127.0.0.1:9000:9000"]
+    volumes: ["buckets:/data"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9000/"]
+      interval: 3s
+      retries: 30
+  mail:
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+volumes:
+  db:
+  buckets:
