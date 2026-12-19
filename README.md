@@ -2,7 +2,7 @@
 
 架空の研究室とサークルを使い、企業向け SaaS の承認・予算管理・設備予約・年度交代を再現する開発ポートフォリオです。
 
-[![CI](https://github.com/maqiuoo/CampusDesk/actions/workflows/ci.yml/badge.svg)](https://github.com/maqiuoo/CampusDesk/actions/workflows/ci.yml)　[操作デモ](docs/05-ui/request.gif)　[API 定義](docs/04-api/openapi.json)　[設計判断](docs/03-architecture/decisions.md)
+[![CI](https://github.com/maqiuoo/CampusDesk/actions/workflows/ci.yml/badge.svg)](https://github.com/maqiuoo/CampusDesk/actions/workflows/ci.yml)　[公開デモ](https://campusdesk-0zux.onrender.com)　[操作デモ](docs/05-ui/request.gif)　[API 定義](docs/04-api/openapi.json)　[設計判断](docs/03-architecture/decisions.md)
 
 初めて使う方・開発者向けの導入ガイド · 2026-12-14
 

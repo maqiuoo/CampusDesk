@@ -1,6 +1,6 @@
 # CampusDesk 演示手册：Windows 和 iPhone
 
-Windows 浏览器和 iPhone Safari 打开 Render 分配的**同一个 HTTPS 地址**。电脑关闭后手机仍可访问。两端点「デモを試す」，右上角切换中文，左下角切换角色。手机选 member，电脑选 owner，按[三分钟双端演示](#三分钟双端演示)操作。链接公开，访客共用演示账号和数据，请只填写虚构资料、上传示例 PDF。
+Windows 浏览器和 iPhone Safari 打开 Render 分配的**同一个 HTTPS 地址**，当前为 <https://campusdesk-0zux.onrender.com>。电脑关闭后手机仍可访问。两端点「デモを試す」，右上角切换中文，左下角切换角色。手机选 member，电脑选 owner，按[三分钟双端演示](#三分钟双端演示)操作。链接公开，访客共用演示账号和数据，请只填写虚构资料、上传示例 PDF。
 
 ## 免费服务器部署
 

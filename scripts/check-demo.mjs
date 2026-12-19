@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-const origin = "http://localhost:" + (process.env.CAMPUSDESK_PORT || "3000");
-const api = "/api/v1/sakura-lab/";
+const origin =
+  process.env.CAMPUSDESK_ORIGIN ||
+  "http://localhost:" + (process.env.CAMPUSDESK_PORT || "3000");
+const api = "/api/v1/" + (process.env.CAMPUSDESK_ORG || "sakura-lab") + "/";
 
 async function login(account) {
   const headers = { origin, "Content-Type": "application/json" };
